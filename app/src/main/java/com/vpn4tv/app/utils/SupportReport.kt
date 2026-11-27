@@ -77,8 +77,9 @@ object SupportReport {
             val about = describe(context, code, logLines.size)
             val state = state(context)
             val notes = SupportNotes.snapshot()
+            val previousRun = SessionJournal.previousRun()
             val hwid = hwid(context)
-            build = { more -> body(about, state + more, notes, logLines, hwid) }
+            build = { more -> body(about, state + more, notes, logLines, hwid, previousRun) }
             build(emptyList())
         } catch (t: Throwable) {
             Log.w(TAG, "report not built: ${t.message}")
@@ -104,10 +105,19 @@ object SupportReport {
     // ---- what goes
 
     /** The whole report. [hwid]: the installation ID, taken out wherever a line has it. */
-    internal fun body(context: Map<String, Any?>, state: List<String>, notes: List<String>, log: List<String>, hwid: String?): String {
+    internal fun body(
+        context: Map<String, Any?>,
+        state: List<String>,
+        notes: List<String>,
+        log: List<String>,
+        hwid: String?,
+        previousRun: List<String> = emptyList(),
+    ): String {
         val json = JSONObject()
         context.forEach { (key, value) -> if (value != null) json.put(key, value) }
-        val app = (state + "" + notes).map { scrub(it, hwid) ?: SECRET_LEFT_OUT }.joinToString("\n")
+        // The app's previous run as the storage kept it (SessionJournal): after a restart it is all there is.
+        val previous = if (previousRun.isEmpty()) emptyList() else listOf("", PREVIOUS_RUN) + previousRun
+        val app = (state + "" + notes + previous).map { scrub(it, hwid) ?: SECRET_LEFT_OUT }.joinToString("\n")
         val lines = log.mapNotNull { scrub(it, hwid) }.joinToString("\n").takeLast(MAX_LOG_CHARS)
         return part("vpn4tv.json", json.toString()) +
             part("app.txt", app) +
@@ -115,6 +125,7 @@ object SupportReport {
     }
 
     internal const val SECRET_LEFT_OUT = "(a line with a secret left out)"
+    internal const val PREVIOUS_RUN = "—— the app's previous run, as the device's storage kept it ——"
 
     internal fun part(name: String, text: String): String = "===== $name =====\n$text\n\n"
 
@@ -263,7 +274,30 @@ object SupportReport {
             // The mode only: the name of a private DNS server can be a personal one.
             "private dns: ${android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode") ?: "not set"}"
         }
+        // The xray bridge's own warnings and failures, read before the check below connects to it.
+        try {
+            lines.addAll(xrayLines(io.nekohasekai.libbox.Libbox.xrayProblems().orEmpty()))
+        } catch (t: Throwable) {
+            lines.add("(xray's lines not read: ${t.javaClass.simpleName})")
+        }
+        if (status != Status.Stopped) line { com.vpn4tv.app.bg.BridgeCheck.reportLine(Settings.xrayPortBase) }
         return lines
+    }
+
+    private val xrayName = Regex("""\b(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b""")
+    private val xrayAddress4 = Regex("""\b(?!127\.)(?:\d{1,3}\.){3}\d{1,3}\b""")
+    private val xrayAddress6 = Regex("""\[[0-9A-Fa-f]*:[0-9A-Fa-f:.%]*\]""")
+
+    /**
+     * Xray's lines for the report ("xray: 17:39:30 [Warning] …"): names and
+     * addresses taken out but the loopback's (the bridge's own ports), since
+     * xray names the sites it carries; ports kept.
+     */
+    internal fun xrayLines(text: String): List<String> = text.lines().filter { it.isNotBlank() }.map { line ->
+        var clean = xrayName.replace(line, "<name>")
+        clean = xrayAddress6.replace(clean, "[<address>]")
+        clean = xrayAddress4.replace(clean, "<address>")
+        "xray: $clean"
     }
 
     private fun clock(at: Long, zone: TimeZone): String =

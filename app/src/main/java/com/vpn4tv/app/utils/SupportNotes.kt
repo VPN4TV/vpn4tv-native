@@ -20,7 +20,8 @@ import java.util.Locale
  *
  * In memory, for the life of the process: the start of the running session
  * ([HEAD] lines) and its newest lines ([TAIL]), and the newest [PREVIOUS]
- * lines of the sessions before it. "Send to support" (SupportReport) and the
+ * lines of the sessions before it; on the storage too (SessionJournal), so a
+ * report from the next run of the app has them. "Send to support" (SupportReport) and the
  * phone's Share send them; they hold no keys, links or sites, as the rest of
  * the logs (LogPrivacy).
  */
@@ -44,11 +45,13 @@ object SupportNotes {
         old.forEach { previous.addLast(it) }
         while (previous.size > PREVIOUS) previous.removeFirst()
         head.add("${stamp(at)} — start —")
+        SessionJournal.notesChanged()
     }
 
     @Synchronized
     fun add(line: String, at: Long = System.currentTimeMillis()) {
         val text = "${stamp(at)} ${line.replace('\n', ' ').take(MAX_LINE)}"
+        SessionJournal.notesChanged()
         if (head.size < HEAD) {
             head.add(text)
             return

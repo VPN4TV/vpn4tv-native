@@ -48,6 +48,12 @@ class Application : Application() {
         } catch (e: Throwable) {
             Log.e("Application", "migrateLegacyProfiles failed: ${e.message}", e)
         }
+        // The last run's notes and core lines become the previous run's, before this run notes anything.
+        try {
+            com.vpn4tv.app.utils.SessionJournal.onLaunch(filesDir)
+        } catch (e: Throwable) {
+            Log.e("Application", "SessionJournal.onLaunch failed: ${e.message}", e)
+        }
 
         // Early Settings/Room calls are wrapped individually — a
         // SQLiteCantOpenDatabaseException at this point (seen on 50016

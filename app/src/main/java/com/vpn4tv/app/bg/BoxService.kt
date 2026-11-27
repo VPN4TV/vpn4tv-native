@@ -232,12 +232,36 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         commandServer.start()
         this.commandServer = commandServer
         closing = false
+        startJournalLog()
         // The lines about the device's networks, at every change: into the core's log as well.
         NetworkWatch.journal = networkJournal
         Log.d(TAG, "commandServer started")
     }
 
     private val networkJournal: (String, Boolean) -> Unit = { line, trouble -> writeToCoreLog(line, trouble) }
+
+    /**
+     * The core's lines as the Logs screen gets them, for SessionJournal: its
+     * warnings and errors go to the storage with the notes, so a report from
+     * the app's next run still has them.
+     */
+    private var journalLog: com.vpn4tv.app.utils.CommandClient? = null
+
+    private fun startJournalLog() {
+        stopJournalLog()
+        journalLog = com.vpn4tv.app.utils.CommandClient(
+            GlobalScope,
+            com.vpn4tv.app.utils.CommandClient.ConnectionType.Log,
+            object : com.vpn4tv.app.utils.CommandClient.Handler {
+                override fun appendLogs(messages: List<String>) = com.vpn4tv.app.utils.SessionJournal.coreLines(messages)
+            },
+        ).also { it.connect() }
+    }
+
+    private fun stopJournalLog() {
+        journalLog?.disconnect()
+        journalLog = null
+    }
 
     private var lastProfileName = ""
 
@@ -500,6 +524,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             status.postValue(Status.Started)
             report(StartOutcome.Connected)
             SupportNotes.add("started")
+            com.vpn4tv.app.utils.SessionJournal.vpn(true, "started")
             fetchOutlineKeysAgain(profile.typed.path)
             // A report "Send to support" could not send goes now, if this start gave it a way.
             com.vpn4tv.app.utils.SupportReport.retryPendingLater(Application.application)
@@ -748,6 +773,9 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             Log.w(TAG, "serviceReload skipped — service not running")
             return
         }
+        // For support: a reload recreates the tun, and its failure stops the VPN ("stopped with an error"); without
+        // this line the failure read as the start's (case of 2026-11-26: 40 s in a reload's tun).
+        SupportNotes.add("reload")
         val selectedProfileId = Settings.selectedProfile
         if (selectedProfileId == -1L) {
             failReload(Alert.EmptyConfiguration)
@@ -901,6 +929,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             DefaultNetworkMonitor.stop()
             NetworkWatch.stop()
             closeService()
+            stopJournalLog()
             commandServer.apply {
                 close()
 //                Seq.destroyRef(refnum)
@@ -908,6 +937,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             RussiaDirectRuntime.onStopped(Application.application)
             stopAllBridges()
             SupportNotes.add("stopped")
+            com.vpn4tv.app.utils.SessionJournal.vpn(false, "stopped")
             withContext(Dispatchers.Main) {
                 // Again: a start that finished while this stop waited shows it.
                 notification.close()
@@ -931,6 +961,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     /** The core started or reloaded with [config]; [WifiRules] follows it first. */
     private fun startCore(config: String) {
         WifiRules.inConfig = WifiRules.inText(config)
+        BridgeCheck.ports = BridgeCheck.portsOf(config)
         commandServer.startOrReloadService(config, overrideOptions())
     }
 
@@ -987,6 +1018,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         closing = true
         Log.e(TAG, "stopAndAlert: ${type.name} — ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(message)}")
         SupportNotes.add("stopped with an error: ${type.name}: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(message)}")
+        com.vpn4tv.app.utils.SessionJournal.vpn(false, "stopped with an error")
         lastError.postValue(ServiceError.of(type, message, reason))
         report(StartOutcome.Failed)
         Settings.startedByUser = false
@@ -999,6 +1031,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         NetworkWatch.stop()
         if (::commandServer.isInitialized) {
             closeService()
+            stopJournalLog()
             commandServer.close()
         }
         RussiaDirectRuntime.onStopped(Application.application)
@@ -1249,6 +1282,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         // says "Disconnected", and that looks like the app failed.
         if (status.value == Status.Started) lastError.value = ServiceError(ServiceError.Reason.Revoked)
         SupportNotes.add("the system took the VPN away: another VPN app, or the VPN turned off in Android's settings")
+        com.vpn4tv.app.utils.SessionJournal.vpn(false, "taken away by the system")
         // The widget then opens the app to connect, until a tun comes up again.
         Settings.vpnPermissionSeen = false
         stopService()
