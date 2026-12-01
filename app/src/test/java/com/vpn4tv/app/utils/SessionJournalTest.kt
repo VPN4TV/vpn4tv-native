@@ -57,7 +57,7 @@ class SessionJournalTest {
         assertTrue(previous.contains("17:44:39 ERROR[0015] dial tcp 127.0.0.127:20340: i/o timeout"))
         val ended = previous.last()
         assertTrue(ended, ended.startsWith("— ended: the app's process ended with the VPN on"))
-        assertTrue(ended, ended.contains("3 min before this launch"))
+        assertTrue(ended, ended.contains("between then and this launch, 3 min later"))
         assertFalse(File(files, "support/${SessionJournal.RUN}").exists() && File(files, "support/${SessionJournal.RUN}").readText().contains("17:39:21 started"))
     }
 

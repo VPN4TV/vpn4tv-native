@@ -101,7 +101,11 @@ object SessionJournal {
         val boot = lines.firstOrNull { it.startsWith(BOOT) }?.removePrefix(BOOT)?.substringAfter("(")?.substringBefore(")")?.toLongOrNull()
         val on = lines.firstOrNull { it.startsWith(VPN) }?.removePrefix(VPN)?.startsWith("on") == true
         val restarted = boot != null && bootAt - boot > 60_000
-        val stops = written?.let { " The record stops at ${stamp(it)}, ${span(now - it)} before this launch." }.orEmpty()
+        // Not when the process ended: the record is written after a change only, so a quiet run that went on for
+        // hours ends at its last change. The analyzer read "stops at" as the moment of death (test report SFCMJ8).
+        val stops = written?.let {
+            " Nothing changed after ${stamp(it)}; the process ended at some moment between then and this launch, ${span(now - it)} later."
+        }.orEmpty()
         return "— ended: " + when {
             on && restarted -> "the device restarted with the VPN on."
             on -> "the app's process ended with the VPN on (the system, a cleaner or a crash ended it)."
