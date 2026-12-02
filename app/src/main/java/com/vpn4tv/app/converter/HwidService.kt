@@ -108,6 +108,10 @@ object HwidService {
      * and falls back to the bell.a4e.ar mirror if api.vpn4tv.com is
      * unreachable from the user's network (ISP blocks, TSPU interference).
      * `onProgress` fires on every attempt so the UI can show a counter.
+     *
+     * While the VPN is up the download goes through it, as the app's other
+     * traffic does; when that fails for any reason but the server's own answer,
+     * each server is asked once past the VPN as well ([pastTheVpn]).
      */
     fun fetchSubscription(
         context: Context,
@@ -115,6 +119,10 @@ object HwidService {
         onProgress: ((RetryProgress) -> Unit)? = null,
     ): SubscriptionResponse {
         val endpoints = endpointsWithMirror(url)
+        // Through a VPN with a way past it, a name the tunnel's DNS does not find goes past it at once
+        // ([pastTheVpn] has the DoH chain and our anchor too): the chain through the same tunnel took
+        // a minute and a half to fail on a tunnel that carried nothing (emulator, 2026-12-02).
+        val chainThrough = pastVpnNetwork() == null
         var lastError: Exception? = null
         for ((endpointIdx, endpoint) in endpoints.withIndex()) {
             val isMirror = endpointIdx > 0
@@ -124,11 +132,12 @@ object HwidService {
             for (attempt in 1..attempts) {
                 onProgress?.invoke(RetryProgress(attempt, attempts, isMirror))
                 try {
-                    return fetchSubscriptionOnce(context, endpoint, timeoutMs, hardDeadline = quick)
+                    return fetchSubscriptionOnce(context, endpoint, timeoutMs, hardDeadline = quick, chain = chainThrough)
                 } catch (e: java.net.SocketTimeoutException) {
                     lastError = e
                     android.util.Log.w("HwidService", "fetchSubscription timeout ${attempt}/${attempts} @ ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)}")
                     com.vpn4tv.app.utils.SupportNotes.add("key: no answer from ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)} (try $attempt of $attempts)")
+                    if (attempt == 1) pastTheVpn(context, endpoint, timeoutMs, quick)?.let { return it }
                     if (attempt < attempts) Thread.sleep(1000L)
                 } catch (e: java.io.IOException) {
                     // Non-timeout IO (reset, 5xx) — jump to mirror without retries
@@ -138,6 +147,8 @@ object HwidService {
                     com.vpn4tv.app.utils.SupportNotes.add(
                         "key: ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)} failed: ${e.javaClass.simpleName}: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(e.message)}",
                     )
+                    // The server answered: the way to it is fine, another way would hear the same.
+                    if (e !is ServerAnswered) pastTheVpn(context, endpoint, timeoutMs, quick)?.let { return it }
                     break
                 }
             }
@@ -145,8 +156,61 @@ object HwidService {
         throw lastError ?: java.net.SocketTimeoutException("all subscription endpoints exhausted")
     }
 
-    private fun fetchSubscriptionOnce(context: Context, url: String, timeoutMs: Int, hardDeadline: Boolean): SubscriptionResponse {
-        val conn = openConnectionWithDnsFallback(url)
+    /** The key server answered with an error status: the way to it works. */
+    class ServerAnswered(message: String) : java.io.IOException(message)
+
+    /**
+     * One more try at [endpoint] past the VPN, by the network the core goes
+     * out by, after the try through the VPN failed; null when the VPN is down
+     * (nothing to go past), in proxy mode (the app goes direct anyway), or
+     * when this try fails too.
+     *
+     * Why: report BSVV84 (2026-12-02, a Haier TV, a key of another service):
+     * no server of the key answered, so nothing went through the tunnel, the
+     * key's own download included, and the key could not get the provider's
+     * new servers until the user turned the VPN off. The report already goes
+     * this way (SupportReport); the VPN's own app may tie a socket to that
+     * network as it may protect one. The download leaves as it does with the
+     * VPN off, the way it went before the VPN was turned on.
+     */
+    private fun pastTheVpn(context: Context, endpoint: String, timeoutMs: Int, quick: Boolean): SubscriptionResponse? {
+        if (!vpnToGoPast()) return null
+        val link = com.vpn4tv.app.utils.LogPrivacy.link(endpoint)
+        val network = com.vpn4tv.app.bg.DefaultNetworkMonitor.defaultNetwork
+        if (network == null) {
+            com.vpn4tv.app.utils.SupportNotes.add("key: $link past the VPN: the core was told no network")
+            return null
+        }
+        return try {
+            fetchSubscriptionOnce(context, endpoint, timeoutMs, hardDeadline = quick, via = network).also {
+                com.vpn4tv.app.utils.SupportNotes.add("key: $link came past the VPN")
+            }
+        } catch (e: Exception) {
+            com.vpn4tv.app.utils.SupportNotes.add(
+                "key: $link past the VPN failed: ${e.javaClass.simpleName}: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(e.message)}",
+            )
+            null
+        }
+    }
+
+    /** Our VPN is up in VPN mode: the app's own traffic goes through the tunnel, and there is a way past it. */
+    private fun vpnToGoPast(): Boolean =
+        (com.vpn4tv.app.bg.BoxService.globalStatus.value ?: com.vpn4tv.app.constant.Status.Stopped) != com.vpn4tv.app.constant.Status.Stopped &&
+            !com.vpn4tv.app.database.Settings.isProxyMode
+
+    /** The network past the VPN, when there is a VPN to go past and the core was told one. */
+    private fun pastVpnNetwork(): android.net.Network? =
+        if (vpnToGoPast()) com.vpn4tv.app.bg.DefaultNetworkMonitor.defaultNetwork else null
+
+    private fun fetchSubscriptionOnce(
+        context: Context,
+        url: String,
+        timeoutMs: Int,
+        hardDeadline: Boolean,
+        via: android.net.Network? = null,
+        chain: Boolean = true,
+    ): SubscriptionResponse {
+        val conn = openConnectionWithDnsFallback(url, via, chain)
         // The connection may go to an address with the name in the Host header: ours by the link, not by conn.url.
         val notice = if (ownServer(url)) com.vpn4tv.app.utils.ExitReasons.pendingGuardNotice(context) else null
         notice?.let { conn.setRequestProperty(VPN_ENDED_HEADER, it) }
@@ -204,7 +268,7 @@ object HwidService {
         // for it names the whole link, the key's token included, and that text
         // reaches the log and the error the user sees. Same IOException as before.
         val code = conn.responseCode
-        if (code >= 400) throw java.io.IOException("HTTP $code from ${conn.url.host}")
+        if (code >= 400) throw ServerAnswered("HTTP $code from ${conn.url.host}")
         notice?.let { com.vpn4tv.app.utils.ExitReasons.guardNoticeDelivered(context, it) }
         val input = conn.inputStream
         val buf = ByteArray(maxBytes + 1)
@@ -402,7 +466,12 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
         }
     }
 
-    private fun openConnectionWithDnsFallback(url: String): HttpURLConnection {
+    /** [via]: the network to go by, past the VPN; null: the app's usual way. */
+    private fun open(url: URL, via: android.net.Network?): java.net.URLConnection =
+        via?.openConnection(url) ?: url.openConnection()
+
+    /** [chain]: false to give up at once when the system's DNS does not find the name (no DoH chain, no anchor). */
+    private fun openConnectionWithDnsFallback(url: String, via: android.net.Network? = null, chain: Boolean = true): HttpURLConnection {
         val host = URL(url).host
         return try {
             // Force resolution NOW: openConnection() alone never resolves, so
@@ -410,15 +479,16 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
             // getInputStream() in the caller — and this whole fallback path
             // never actually ran (the 2026-07 "subscription won't refresh"
             // incident shipped over exactly that dead code).
-            java.net.InetAddress.getByName(host)
-            TrustedRoots.apply(URL(url).openConnection() as HttpURLConnection)
+            if (via != null) via.getByName(host) else java.net.InetAddress.getByName(host)
+            TrustedRoots.apply(open(URL(url), via) as HttpURLConnection)
         } catch (e: java.net.UnknownHostException) {
+            if (!chain) throw e
             android.util.Log.w("HwidService", "System DNS failed for $host, trying DoH chain")
-            val ip = resolveViaDoH(host)
+            val ip = resolveAllViaDoH(host, via).firstOrNull()
             when {
                 ip != null -> {
                     // Replace hostname with resolved IP, set Host header manually
-                    val conn = TrustedRoots.apply(URL(url.replace(host, ip)).openConnection() as HttpURLConnection)
+                    val conn = TrustedRoots.apply(open(URL(url.replace(host, ip)), via) as HttpURLConnection)
                     conn.setRequestProperty("Host", host)
                     // For HTTPS, SNI is derived from the URL host (now an IP).
                     // Accept the cert for the original hostname instead.
@@ -436,7 +506,7 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
                     // has a stable address — pin it, with proper SNI so nginx
                     // picks the right vhost/cert.
                     android.util.Log.w("HwidService", "DoH chain dead too — pinning $host → $INFRA_IP (sni=$INFRA_SNI)")
-                    infraPinnedConnection(url)
+                    infraPinnedConnection(url, via)
                 }
                 else -> throw java.net.UnknownHostException("DoH fallback also failed for $host")
             }
@@ -445,9 +515,9 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
 
     /** Connect to [INFRA_IP] serving the same path, TLS with SNI [INFRA_SNI]
      *  and certificate checked against [INFRA_SNI] (not the raw IP). */
-    private fun infraPinnedConnection(originalUrl: String): HttpURLConnection {
+    private fun infraPinnedConnection(originalUrl: String, via: android.net.Network?): HttpURLConnection {
         val parsed = URL(originalUrl)
-        val conn = URL("https://$INFRA_IP${parsed.file}").openConnection() as HttpURLConnection
+        val conn = open(URL("https://$INFRA_IP${parsed.file}"), via) as HttpURLConnection
         conn.setRequestProperty("Host", INFRA_SNI)
         if (conn is javax.net.ssl.HttpsURLConnection) {
             conn.sslSocketFactory = SniSocketFactory(INFRA_SNI)
@@ -491,32 +561,90 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
      *  by the registry's lastResort flag — resolving circumvention domains
      *  through a RU-jurisdiction resolver leaks exactly the wrong queries. */
 
-    /** All A records from the first DoH endpoint in the chain that answers. */
-    fun resolveAllViaDoH(hostname: String): List<String> {
-        for (ep in com.vpn4tv.app.utils.DnsProviders.resolutionEndpoints) {
-            val ips = if (ep.wire) tryResolveDoHWire(ep.url, hostname)
-                      else tryResolveDoHJson(ep.url, hostname)
-            if (ips.isNotEmpty()) return ips
-        }
-        return emptyList()
+    /**
+     * What one DoH endpoint said about a name: [ips] (A records), and in
+     * [outcome] a few words for support: "2 addresses", "no such name",
+     * "no address", "server failure", "refused", "no answer (…)".
+     */
+    data class DohAnswer(val server: String, val ips: List<String>, val outcome: String) {
+        override fun toString() = "$server $outcome"
     }
 
-    private fun resolveViaDoH(hostname: String): String? =
-        resolveAllViaDoH(hostname).firstOrNull()
+    /** All A records from the first DoH endpoint in the chain that answers. [via]: as in [openConnectionWithDnsFallback]. */
+    fun resolveAllViaDoH(hostname: String, via: android.net.Network? = null): List<String> =
+        askDoHChain(hostname, via).firstOrNull { it.ips.isNotEmpty() }?.ips.orEmpty()
 
-    private fun tryResolveDoHJson(dohUrl: String, hostname: String): List<String> {
+    /** The chain's answers in its order, up to the first with addresses. */
+    fun askDoHChain(
+        hostname: String,
+        via: android.net.Network? = null,
+        endpoints: List<com.vpn4tv.app.utils.DnsProviders.Endpoint> = com.vpn4tv.app.utils.DnsProviders.resolutionEndpoints,
+        timeoutMs: Int = 5000,
+    ): List<DohAnswer> {
+        val answers = ArrayList<DohAnswer>()
+        for (ep in endpoints) {
+            val answer = askDoH(ep, hostname, via, timeoutMs)
+            answers.add(answer)
+            if (answer.ips.isNotEmpty()) break
+        }
+        return answers
+    }
+
+    /** One DoH endpoint's answer for [hostname]'s A record; never throws. */
+    fun askDoH(
+        ep: com.vpn4tv.app.utils.DnsProviders.Endpoint,
+        hostname: String,
+        via: android.net.Network? = null,
+        timeoutMs: Int = 5000,
+    ): DohAnswer {
+        val server = ep.url.removePrefix("https://").substringBefore('/')
         return try {
-            val queryUrl = "$dohUrl?name=$hostname&type=A"
-            val conn = URL(queryUrl).openConnection() as HttpURLConnection
-            conn.setRequestProperty("Accept", "application/dns-json")
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            val body = conn.inputStream.bufferedReader().readText()
+            val (rcode, ips) = if (ep.wire) askDoHWire(ep.url, hostname, via, timeoutMs) else askDoHJson(ep.url, hostname, via, timeoutMs)
+            DohAnswer(server, ips, outcomeOf(rcode, ips.size))
+        } catch (e: DohStatus) {
+            // Quad9 answers 505 to every HTTP/1.1 request, and HttpURLConnection speaks nothing newer (2026-12-02).
+            DohAnswer(server, emptyList(), "HTTP ${e.code}")
+        } catch (e: Exception) {
+            android.util.Log.w("HwidService", "DoH(${if (ep.wire) "wire" else "json"}) ${ep.url} failed for $hostname: ${e.message}")
+            DohAnswer(server, emptyList(), "no answer (${e.javaClass.simpleName})")
+        }
+    }
+
+    /** The chain's answers for support, servers with the same answer together: "9.9.9.9, 1.1.1.1: no such name; 8.8.8.8: 2 addresses". */
+    fun chainWords(answers: List<DohAnswer>): String =
+        answers.groupBy { it.outcome }.entries.joinToString("; ") { (outcome, same) ->
+            same.map { it.server }.distinct().joinToString(", ") + ": " + outcome
+        }
+
+    /** A DoH server answered with an error status instead of a DNS message. */
+    private class DohStatus(val code: Int) : java.io.IOException("HTTP $code")
+
+    /** A DNS answer's words: [rcode] and how many addresses it had. */
+    internal fun outcomeOf(rcode: Int, addresses: Int): String = when (rcode) {
+        0 -> if (addresses == 0) "no address" else if (addresses == 1) "1 address" else "$addresses addresses"
+        2 -> "server failure"
+        3 -> "no such name"
+        5 -> "refused"
+        else -> "answer code $rcode"
+    }
+
+    private fun askDoHJson(dohUrl: String, hostname: String, via: android.net.Network?, timeoutMs: Int): Pair<Int, List<String>> {
+        val queryUrl = "$dohUrl?name=${java.net.IDN.toASCII(hostname)}&type=A"
+        val conn = open(URL(queryUrl), via) as HttpURLConnection
+        conn.setRequestProperty("Accept", "application/dns-json")
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        val body = try {
+            conn.responseCode.let { if (it != 200) throw DohStatus(it) }
+            conn.inputStream.bufferedReader().readText()
+        } finally {
             conn.disconnect()
-            // Parse DNS-over-HTTPS JSON response (Google JSON API shape)
-            val json = org.json.JSONObject(body)
-            val answers = json.optJSONArray("Answer") ?: return emptyList()
-            val ips = mutableListOf<String>()
+        }
+        // Parse DNS-over-HTTPS JSON response (Google JSON API shape)
+        val json = org.json.JSONObject(body)
+        val ips = mutableListOf<String>()
+        val answers = json.optJSONArray("Answer")
+        if (answers != null) {
             for (i in 0 until answers.length()) {
                 val answer = answers.getJSONObject(i)
                 if (answer.optInt("type") == 1) { // A record
@@ -524,32 +652,32 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
                     if (ip.isNotBlank()) ips.add(ip)
                 }
             }
-            ips
-        } catch (e: Exception) {
-            android.util.Log.w("HwidService", "DoH(json) $dohUrl failed for $hostname: ${e.message}")
-            emptyList()
         }
+        return json.optInt("Status", 0) to ips
     }
 
     /** RFC 8484 wireformat query: GET ?dns=<base64url(query)>. */
-    private fun tryResolveDoHWire(dohUrl: String, hostname: String): List<String> {
-        return try {
-            val q = Base64.encodeToString(
-                buildDnsQuery(hostname),
-                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-            )
-            val conn = URL("$dohUrl?dns=$q").openConnection() as HttpURLConnection
-            conn.setRequestProperty("Accept", "application/dns-message")
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            val body = conn.inputStream.readBytes()
+    private fun askDoHWire(dohUrl: String, hostname: String, via: android.net.Network?, timeoutMs: Int): Pair<Int, List<String>> {
+        val q = Base64.encodeToString(
+            buildDnsQuery(hostname),
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
+        )
+        val conn = open(URL("$dohUrl?dns=$q"), via) as HttpURLConnection
+        conn.setRequestProperty("Accept", "application/dns-message")
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        val body = try {
+            conn.responseCode.let { if (it != 200) throw DohStatus(it) }
+            conn.inputStream.readBytes()
+        } finally {
             conn.disconnect()
-            parseDnsAnswers(body)
-        } catch (e: Exception) {
-            android.util.Log.w("HwidService", "DoH(wire) $dohUrl failed for $hostname: ${e.message}")
-            emptyList()
         }
+        if (body.size < 12) throw java.io.IOException("short answer (${body.size} bytes)")
+        return dnsRcode(body) to parseDnsAnswers(body)
     }
+
+    /** The answer code of a DNS message (0 no error, 2 server failure, 3 no such name, 5 refused). */
+    internal fun dnsRcode(msg: ByteArray): Int = msg[3].toInt() and 0x0F
 
     /** Minimal DNS query packet: one A question, RD set. */
     internal fun buildDnsQuery(hostname: String): ByteArray {
@@ -559,7 +687,8 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
         out.write(0x01); out.write(0x00)   // flags: RD
         out.write(0x00); out.write(0x01)   // QDCOUNT = 1
         repeat(6) { out.write(0x00) }      // ANCOUNT/NSCOUNT/ARCOUNT = 0
-        for (label in hostname.trimEnd('.').split('.')) {
+        // A name in another script goes as its ASCII form (xn--…), as any resolver expects it.
+        for (label in java.net.IDN.toASCII(hostname.trimEnd('.')).split('.')) {
             val bytes = label.toByteArray(Charsets.US_ASCII)
             out.write(bytes.size)
             out.write(bytes, 0, bytes.size)
@@ -629,13 +758,30 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
      * whatever its age (a blocked resolver returns nothing at all). With an
      * answer stored for every name, the chain gets [DNS_REFRESH_BUDGET_MS] at
      * most. Never throws; returns whatever subset resolved.
+     *
+     * [how], when given, gets a few words for each name the chain did not
+     * answer with addresses now: "a stored answer" or "no answer", then what
+     * each DoH server said ("…; now: 9.9.9.9 no such name, …") or that the
+     * chain ran out of time.
+     *
+     * [via]: the network to ask by, past the VPN, for a reload while the
+     * tunnel is up: the start asks before the tunnel is there, and a reload
+     * must not depend on it either (a tunnel that carries nothing left every
+     * DoH server silent at the reload, emulator 2026-12-02).
      */
-    fun preResolveHosts(context: Context, hosts: List<String>, budgetMs: Long = 6000): Map<String, List<String>> {
+    fun preResolveHosts(
+        context: Context,
+        hosts: List<String>,
+        budgetMs: Long = 6000,
+        how: MutableMap<String, String>? = null,
+        via: android.net.Network? = null,
+    ): Map<String, List<String>> {
         val unique = hosts.distinct()
         if (unique.isEmpty()) return emptyMap()
         val prefs = context.getSharedPreferences(DNS_CACHE_PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val result = HashMap<String, List<String>>()
+        val said = HashMap<String, String>()
 
         // Stored as "ip,ip|<ms>"; the time is no longer read.
         fun cached(host: String): List<String>? {
@@ -647,18 +793,24 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
         val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(4, unique.size))
         try {
             val futures = unique.map { host ->
-                host to pool.submit<List<String>> { resolveAllViaDoH(host) }
+                host to pool.submit<List<DohAnswer>> { askDoHChain(host, via) }
             }
             val deadline = now + budget
             for ((host, future) in futures) {
                 val left = deadline - System.currentTimeMillis()
                 try {
-                    val ips = future.get(maxOf(left, 100), java.util.concurrent.TimeUnit.MILLISECONDS)
+                    val chain = future.get(maxOf(left, 100), java.util.concurrent.TimeUnit.MILLISECONDS)
+                    val ips = chain.firstOrNull { it.ips.isNotEmpty() }?.ips.orEmpty()
                     if (ips.isNotEmpty()) {
                         result[host] = ips
                         prefs.edit().putString(host, ips.joinToString(",") + "|" + now).apply()
+                    } else {
+                        said[host] = chainWords(chain)
                     }
-                } catch (_: Exception) { /* timeout — stale fallback below */ }
+                } catch (_: Exception) {
+                    /* timeout — stale fallback below */
+                    said[host] = "no answer in $budget ms"
+                }
             }
         } finally {
             pool.shutdownNow()
@@ -666,7 +818,10 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
         // Stale fallback for anything the chain could not resolve in budget.
         val answered = result.size
         for (host in unique) {
-            if (host !in result) cached(host)?.let { result[host] = it }
+            if (host in result) continue
+            val stored = cached(host)
+            if (stored != null) result[host] = stored
+            how?.put(host, (if (stored != null) "a stored answer" else "no answer") + "; now: " + said[host].orEmpty())
         }
         android.util.Log.i("HwidService", "preResolveHosts: ${result.size}/${unique.size} resolved (${answered} answered, ${budget} ms)")
         return result

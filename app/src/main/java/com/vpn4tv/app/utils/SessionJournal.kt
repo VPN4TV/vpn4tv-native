@@ -100,7 +100,7 @@ object SessionJournal {
         val written = lines.firstOrNull { it.startsWith(WRITTEN) }?.removePrefix(WRITTEN)?.substringAfter("(")?.substringBefore(")")?.toLongOrNull()
         val boot = lines.firstOrNull { it.startsWith(BOOT) }?.removePrefix(BOOT)?.substringAfter("(")?.substringBefore(")")?.toLongOrNull()
         val on = lines.firstOrNull { it.startsWith(VPN) }?.removePrefix(VPN)?.startsWith("on") == true
-        val restarted = boot != null && bootAt - boot > 60_000
+        val restarted = boot != null && deviceRestarted(boot, bootAt)
         // Not when the process ended: the record is written after a change only, so a quiet run that went on for
         // hours ends at its last change. The analyzer read "stops at" as the moment of death (test report SFCMJ8).
         val stops = written?.let {
@@ -226,7 +226,15 @@ object SessionJournal {
     private val problem = Regex("""^\S+ (WARN|ERROR|FATAL|PANIC)\b""")
     private const val MAX_LINE = 1000
 
-    private fun bootTime(now: Long): Long = now - SystemClock.elapsedRealtime()
+    /** When the device booted, by the wall clock. */
+    fun bootTime(now: Long = System.currentTimeMillis()): Long = now - SystemClock.elapsedRealtime()
+
+    /**
+     * The device booted again between [then] and [now], two [bootTime]s: the
+     * later boot is more than a minute after the earlier one (the wall clock
+     * moves by seconds between them without a restart).
+     */
+    fun deviceRestarted(then: Long, now: Long): Boolean = now - then > 60_000
 
     private fun stamp(at: Long): String = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(at))
 

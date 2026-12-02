@@ -12,6 +12,7 @@ import com.vpn4tv.app.bg.DefaultNetworkMonitor
 import com.vpn4tv.app.bg.NetworkReport
 import com.vpn4tv.app.bg.NetworkWatch
 import com.vpn4tv.app.bg.OutsideVpnGuard
+import com.vpn4tv.app.bg.ServerNames
 import com.vpn4tv.app.constant.Status
 import com.vpn4tv.app.converter.HwidService
 import com.vpn4tv.app.database.Settings
@@ -281,7 +282,32 @@ object SupportReport {
             lines.add("(xray's lines not read: ${t.javaClass.simpleName})")
         }
         if (status != Status.Stopped) line { com.vpn4tv.app.bg.BridgeCheck.reportLine(Settings.xrayPortBase) }
+        try {
+            lines.addAll(serverNames(status))
+        } catch (t: Throwable) {
+            lines.add("(server names not read: ${t.javaClass.simpleName})")
+        }
         return lines
+    }
+
+    /** The config's server names and what the DNS servers say about them now (ServerNames), past the VPN while it is up. */
+    private fun serverNames(status: Status): List<String> {
+        val running = BoxService.lastConfig
+        val (config, source) = when {
+            running != null && status != Status.Stopped -> running to "the running config"
+            running != null -> running to "the config of the last start"
+            else -> {
+                val path = kotlinx.coroutines.runBlocking { com.vpn4tv.app.database.ProfileManager.get(Settings.selectedProfile) }?.typed?.path
+                path?.let { File(it) }?.takeIf { it.exists() }?.readText() to "the saved config"
+            }
+        }
+        val (network, way) = when {
+            status == Status.Stopped -> null to "asked without the VPN"
+            Settings.isProxyMode -> null to "asked the app's usual way (proxy mode)"
+            else -> DefaultNetworkMonitor.defaultNetwork?.let { it to "asked past the VPN" }
+                ?: (null to "asked through the VPN (the core was told no network)")
+        }
+        return ServerNames.reportLines(config, source, network, way)
     }
 
     private val xrayName = Regex("""\b(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b""")

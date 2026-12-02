@@ -126,6 +126,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         @Volatile
         var fakeDnsAutoDisabled = false
 
+        /** The config the core was last given in this process (a start, a reload, a retry), for the report. */
+        @Volatile
+        var lastConfig: String? = null
+
 
         /** False when Android refused the start (the tile and the widget open the app then). */
         fun start(): Boolean {
@@ -962,6 +966,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     private fun startCore(config: String) {
         WifiRules.inConfig = WifiRules.inText(config)
         BridgeCheck.ports = BridgeCheck.portsOf(config)
+        lastConfig = config
         commandServer.startOrReloadService(config, overrideOptions())
     }
 
@@ -1952,13 +1957,20 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             if (server == "localhost") continue
             hosts.add(server)
         }
-        if (hosts.isEmpty()) return jsonText
+        if (hosts.isEmpty()) {
+            SupportNotes.add(ServerNames.startLine(root, emptyMap()))
+            return jsonText
+        }
 
+        val how = HashMap<String, String>()
+        // A reload while the tunnel is up asks past it, as the start asked before it was there.
+        val via = if (globalStatus.value == Status.Started && !Settings.isProxyMode) DefaultNetworkMonitor.defaultNetwork else null
         val resolved = com.vpn4tv.app.converter.HwidService.preResolveHosts(
-            com.vpn4tv.app.Application.application, hosts,
+            com.vpn4tv.app.Application.application, hosts, how = how, via = via,
         )
         if (resolved.isEmpty()) {
             Log.w(TAG, "DNS: no outbound hostnames resolved via DoH chain, keeping config as-is")
+            SupportNotes.add(ServerNames.startLine(root, how))
             return jsonText
         }
 
@@ -1993,6 +2005,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         }
 
         Log.i(TAG, "DNS: pinned ${resolved.size}/${hosts.distinct().size} outbound hostnames via DoH chain")
+        SupportNotes.add(ServerNames.startLine(root, how))
         return root.toString()
     }
 }

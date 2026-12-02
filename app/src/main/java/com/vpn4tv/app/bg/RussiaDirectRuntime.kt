@@ -6,6 +6,8 @@ import com.vpn4tv.app.BuildConfig
 import com.vpn4tv.app.constant.Status
 import com.vpn4tv.app.converter.HwidService
 import com.vpn4tv.app.database.Settings
+import com.vpn4tv.app.utils.SessionJournal
+import com.vpn4tv.app.utils.SupportNotes
 import io.nekohasekai.libbox.Libbox
 import org.json.JSONObject
 import java.net.DatagramPacket
@@ -29,7 +31,9 @@ import java.util.concurrent.atomic.AtomicInteger
  *   a later process finds means the process died with the block in (a Go
  *   panic, a kill, the connect watchdog): that session goes without it, and
  *   after two such sessions in a row it stays off until the app version or
- *   the lists change.
+ *   the lists change. A mark from before the device restarted does not count
+ *   (report BSVV84, 2026-12-02: the user restarted the TV 1 min after a start
+ *   whose servers did not answer, and the block went off for the next one).
  * - Before a config with the block reaches the core it goes once through
  *   Libbox.checkConfig, cached by app version and the parts the block
  *   touches. That catches what box.New refuses (an old DNS rule field the
@@ -231,16 +235,29 @@ object RussiaDirectRuntime {
 
     private fun guardKey() = "${BuildConfig.VERSION_CODE}:${RussiaDirectLists.REVISION}"
 
+    /** The crash guard's mark: the version and lists it is for, and when the device booted ("57000:ab12|1796201881001"). */
+    internal fun markOf(key: String, bootAt: Long) = "$key|$bootAt"
+
+    /** A mark's key and boot time; an older build's mark is the key alone. */
+    internal fun readMark(mark: String): Pair<String, Long?> =
+        mark.substringBefore('|') to mark.substringAfter('|', "").toLongOrNull()
+
     /** Consumes a mark an earlier process left. Null: the block may go in. */
     @Synchronized
     private fun admit(context: Context): String? {
         val prefs = prefs(context)
         val key = guardKey()
         var strikes = if (prefs.getString(KEY_STRIKES_FOR, null) == key) prefs.getInt(KEY_STRIKES, 0) else 0
-        val pending = prefs.getString(KEY_PENDING, null)
-        if (pending != null && !armedHere) {
+        val mark = prefs.getString(KEY_PENDING, null)
+        if (mark != null && !armedHere) {
+            val (pending, bootAt) = readMark(mark)
+            // A restart of the whole device ends any process; it says nothing about the block.
+            val restarted = bootAt != null && SessionJournal.deviceRestarted(bootAt, SessionJournal.bootTime())
+            if (restarted && pending == key) {
+                SupportNotes.add("russia-direct: the last start with it ended with the device's restart, not counted")
+            }
             // An older version's mark says nothing about this one.
-            val counts = pending == key
+            val counts = pending == key && !restarted
             if (counts) strikes++
             prefs.edit().remove(KEY_PENDING).putInt(KEY_STRIKES, strikes).putString(KEY_STRIKES_FOR, key).commit()
             if (counts) {
@@ -257,7 +274,7 @@ object RussiaDirectRuntime {
     @Synchronized
     private fun arm(context: Context) {
         // A reload while armed: the mark is on disk already, only the 30 s start over.
-        if (!armedHere) prefs(context).edit().putString(KEY_PENDING, guardKey()).commit()
+        if (!armedHere) prefs(context).edit().putString(KEY_PENDING, markOf(guardKey(), SessionJournal.bootTime())).commit()
         armedHere = true
         armToken.incrementAndGet()
     }
