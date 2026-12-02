@@ -672,10 +672,17 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     }
 
     /**
-     * Proxy-liveness discriminator: TCP-connect to a stable anycast IP through
-     * the tunnel. By IP, so no DNS / fakeip involved — it isolates "proxy is
-     * forwarding" from "fakeip resolution works". Success on either IP = the
-     * selected outbound is alive.
+     * Proxy-liveness discriminator: a TLS handshake with a stable anycast IP
+     * through the tunnel. By IP, so no DNS / fakeip involved — it isolates
+     * "proxy is forwarding" from "fakeip resolution works". Success on either
+     * IP = the selected outbound is alive.
+     *
+     * A handshake, not a connect: the tun's own stack accepts a TCP connection
+     * before the core has reached any server, so a connect said "the proxy
+     * answers" for a server that did not even resolve (report BSVV84 and the
+     * emulator, 2026-12-02): FakeDNS went off for nothing and the support line
+     * misled. The server's answer to the ClientHello comes from the far end;
+     * whose certificate it is does not matter here.
      */
     private fun probeProxyAliveByIp(): Boolean {
         for (ip in listOf("1.1.1.1", "8.8.8.8")) {
@@ -684,7 +691,16 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             try {
                 sock = java.net.Socket()
                 sock.connect(java.net.InetSocketAddress(ip, 443), 5000)
-                if (sock.isConnected) return true
+                sock.soTimeout = 5000
+                val tls = (javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory)
+                    .createSocket(sock, ip, 443, true) as javax.net.ssl.SSLSocket
+                sock = tls
+                tls.startHandshake()
+                return true
+            } catch (e: javax.net.ssl.SSLHandshakeException) {
+                // A certificate came and was not taken (a TV whose clock is off): the far end answered.
+                if (generateSequence(e as Throwable) { it.cause }.any { it is java.security.cert.CertificateException }) return true
+                Log.w(TAG, "proxy-alive probe $ip failed: ${e.message}")
             } catch (e: Exception) {
                 Log.w(TAG, "proxy-alive probe $ip failed: ${e.message}")
             } finally {
