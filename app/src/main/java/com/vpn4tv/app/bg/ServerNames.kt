@@ -174,13 +174,44 @@ object ServerNames {
         val address = dns.optString("server")
         return when (dns.optString("type")) {
             "hosts" -> null
-            "https" -> HwidService.askDoH(
-                DnsProviders.Endpoint("https://$address${dns.optString("path", "/dns-query").ifEmpty { "/dns-query" }}", wire = true),
-                server.name, network, ASK_MS,
-            ).outcome
+            "https" -> {
+                val said = HwidService.askDoH(
+                    DnsProviders.Endpoint("https://$address${dns.optString("path", "/dns-query").ifEmpty { "/dns-query" }}", wire = true),
+                    server.name, network, ASK_MS,
+                ).outcome
+                // The core speaks HTTP/2; the app's HTTP/1.1 gets 505 from Quad9 whatever the name. Ask the same
+                // server over TLS (853), else plain UDP, and say which: the answer is the server's, the way is not.
+                if (!said.startsWith("HTTP ")) {
+                    said
+                } else {
+                    val tls = askTls(address, server.name, network)
+                    if (!tls.startsWith("no answer")) "$tls (asked over TLS, 853: its DoH refuses HTTP/1.1)" else "${askUdp(address, server.name, network)} (asked by UDP: its DoH refuses HTTP/1.1, TLS on 853 $tls)"
+                }
+            }
             "udp" -> askUdp(address, server.name, network)
             else -> "not asked (${dns.optString("type")})"
         }
+    }
+
+    /** DNS over TLS (RFC 7858) to [address]:853, by [network]: the answer's words. */
+    private fun askTls(address: String, name: String, network: Network?): String = try {
+        val plain = network?.socketFactory?.createSocket() ?: java.net.Socket()
+        plain.connect(java.net.InetSocketAddress(java.net.InetAddress.getByName(address), 853), ASK_MS)
+        plain.soTimeout = ASK_MS
+        (javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory)
+            .createSocket(plain, address, 853, true).use { tls ->
+                val query = DnsProber.dnsQuery((Math.random() * 0xFFFF).toInt(), java.net.IDN.toASCII(name))
+                val out = java.io.DataOutputStream(tls.getOutputStream())
+                out.writeShort(query.size)
+                out.write(query)
+                out.flush()
+                val input = java.io.DataInputStream(tls.getInputStream())
+                val reply = ByteArray(input.readUnsignedShort())
+                input.readFully(reply)
+                if (reply.size < 12) "a short answer" else HwidService.outcomeOf(HwidService.dnsRcode(reply), HwidService.parseDnsAnswers(reply).size)
+            }
+    } catch (e: Exception) {
+        "no answer (${e.javaClass.simpleName})"
     }
 
     private fun askUdp(address: String, name: String, network: Network?): String = try {

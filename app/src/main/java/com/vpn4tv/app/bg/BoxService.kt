@@ -1925,6 +1925,15 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         return root.toString()
     }
 
+    /** The start's line about the server names; a line that cannot be made must not cost the pins. */
+    private fun noteServerNames(root: org.json.JSONObject, how: Map<String, String>) {
+        try {
+            SupportNotes.add(ServerNames.startLine(root, how))
+        } catch (e: Exception) {
+            Log.w(TAG, "server names line not made: ${e.javaClass.simpleName}")
+        }
+    }
+
     /**
      * Pre-resolve every outbound server hostname through the app-level DoH
      * fallback chain ([HwidService.preResolveHosts]: Quad9 → AdGuard → Google
@@ -1958,7 +1967,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             hosts.add(server)
         }
         if (hosts.isEmpty()) {
-            SupportNotes.add(ServerNames.startLine(root, emptyMap()))
+            noteServerNames(root, emptyMap())
             return jsonText
         }
 
@@ -1970,7 +1979,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         )
         if (resolved.isEmpty()) {
             Log.w(TAG, "DNS: no outbound hostnames resolved via DoH chain, keeping config as-is")
-            SupportNotes.add(ServerNames.startLine(root, how))
+            noteServerNames(root, how)
             return jsonText
         }
 
@@ -2005,7 +2014,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         }
 
         Log.i(TAG, "DNS: pinned ${resolved.size}/${hosts.distinct().size} outbound hostnames via DoH chain")
-        SupportNotes.add(ServerNames.startLine(root, how))
+        noteServerNames(root, how)
         return root.toString()
     }
 }
