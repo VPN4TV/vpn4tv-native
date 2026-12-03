@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * "Send to support" on a TV's Logs screen: the log as the screen has it, the
+ * "Send to support" on the Logs screen (a TV's since 5.6.6, a phone's since
+ * 5.7.1: one report and one set of steps everywhere): the log as the screen has it, the
  * app's own notes (SupportNotes) and the state of the device's networks go to
  * bell.a4e.ar/crash as a report of the kind "user-report", under a short code
  * the customer gives to support. The same contract as the Apple apps'

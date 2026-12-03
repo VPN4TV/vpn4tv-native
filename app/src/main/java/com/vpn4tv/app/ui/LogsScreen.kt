@@ -200,8 +200,10 @@ fun LogsScreen(onBack: (() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
     val state = LocalStateColors.current
     val context = LocalContext.current
-    // TV: "Send to support", the TV's stand-in for Share. Asked first (what
-    // goes and where), then sent off the main thread, then the code.
+    // "Send to support", on a TV and a phone alike (owner, 2026-12-03: the same
+    // report and the same steps everywhere, so the support assistant reads one
+    // kind of report and asks every customer the same). Asked first (what goes
+    // and where), then sent off the main thread, then the code.
     var support by remember { mutableStateOf<SupportStep?>(null) }
     val sendToSupport = {
         // All the lines that came, whatever the list shows, as Share sends.
@@ -313,6 +315,18 @@ fun LogsScreen(onBack: (() -> Unit)?) {
                     keyboardActions = hideKeyboard,
                 )
             }
+            // Phone: «Send to support» named in full at the top of the screen, as the
+            // TV has it in its top bar: support asks for this button by name.
+            if (!Device.isTv) {
+                FilledTonalButton(
+                    onClick = { support = SupportStep.Ask },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_send_to_support))
+                }
+            }
             // Filter chips: the selected one carries a check mark, not only a colour.
             // TV: room inside the scrolling row for the focused chip's
             // enlarged outline, which the scroll would clip at the edges.
@@ -402,7 +416,7 @@ private fun LogLine(line: String, query: String, mark: SpanStyle, fontSize: Text
     }
 }
 
-/** "Send to support" on a TV: the question, the wait, the answer. */
+/** "Send to support": the question, the wait, the answer. */
 private sealed interface SupportStep {
     data object Ask : SupportStep
     data object Sending : SupportStep
@@ -411,6 +425,10 @@ private sealed interface SupportStep {
 
 @Composable
 private fun SendToSupportDialog(step: SupportStep, onSend: () -> Unit, onClose: () -> Unit) {
+    if (!Device.isTv) {
+        PhoneSendToSupportDialog(step, onSend, onClose)
+        return
+    }
     // The button that goes on in focus, asked again for a moment: the dialog's window comes up after this.
     val focus = remember(step) { FocusRequester() }
     LaunchedEffect(step) {
@@ -467,6 +485,69 @@ private fun SendToSupportDialog(step: SupportStep, onSend: () -> Unit, onClose: 
             ) {
                 TvTextButton(onClick = onClose, modifier = Modifier.focusRequester(focus)) { TvText(stringResource(R.string.ok)) }
             }
+        }
+    }
+}
+
+/** The phone's «Send to support» dialogs: the same steps and words as the TV's, and the code can be copied. */
+@Composable
+private fun PhoneSendToSupportDialog(step: SupportStep, onSend: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    when (step) {
+        SupportStep.Ask -> AlertDialog(
+            onDismissRequest = onClose,
+            title = { Text(stringResource(R.string.action_send_to_support)) },
+            text = { Text(stringResource(R.string.send_to_support_text)) },
+            confirmButton = { TextButton(onClick = onSend) { Text(stringResource(R.string.action_send)) } },
+            dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+        )
+        // No way out of it but its end: Back would lose the code of a report already on its way.
+        SupportStep.Sending -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.action_send_to_support)) },
+            text = { Text(stringResource(R.string.send_to_support_sending)) },
+            confirmButton = {},
+        )
+        is SupportStep.Done -> {
+            val code = step.result.code
+            val (title, text) = when (step.result.outcome) {
+                SupportReport.Outcome.Sent ->
+                    stringResource(R.string.sent_to_support_title) to stringResource(R.string.support_code_text, code)
+                SupportReport.Outcome.Saved ->
+                    stringResource(R.string.support_report_saved_title) to stringResource(R.string.support_report_saved_text, code)
+                SupportReport.Outcome.Failed ->
+                    stringResource(R.string.support_report_failed_title) to stringResource(R.string.support_report_failed_text)
+            }
+            val hasCode = step.result.outcome != SupportReport.Outcome.Failed
+            AlertDialog(
+                onDismissRequest = onClose,
+                title = { Text(title) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (hasCode) {
+                            Text(
+                                code,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(text)
+                    }
+                },
+                confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) } },
+                dismissButton = if (!hasCode) null else {
+                    {
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("VPN4TV", code))
+                            // Android 13+ confirms a copy itself.
+                            if (android.os.Build.VERSION.SDK_INT < 33) AppMessages.post(AppMessage.CodeCopied)
+                        }) { Text(stringResource(R.string.action_copy_code)) }
+                    }
+                },
+            )
         }
     }
 }
