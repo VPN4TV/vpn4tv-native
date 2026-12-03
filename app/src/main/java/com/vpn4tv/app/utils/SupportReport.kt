@@ -78,7 +78,7 @@ object SupportReport {
             val about = describe(context, code, logLines.size)
             val state = state(context)
             val notes = SupportNotes.snapshot()
-            val previousRun = SessionJournal.previousRun()
+            val previousRun = withItsEnd(SessionJournal.previousRun(), ExitReasons.recent(context))
             val hwid = hwid(context)
             build = { more -> body(about, state + more, notes, logLines, hwid, previousRun) }
             build(emptyList())
@@ -126,6 +126,7 @@ object SupportReport {
     }
 
     internal const val SECRET_LEFT_OUT = "(a line with a secret left out)"
+    private const val MAX_EXITS = 8
     internal const val PREVIOUS_RUN = "—— the app's previous run, as the device's storage kept it ——"
 
     internal fun part(name: String, text: String): String = "===== $name =====\n$text\n\n"
@@ -275,6 +276,13 @@ object SupportReport {
             // The mode only: the name of a private DNS server can be a personal one.
             "private dns: ${android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode") ?: "not set"}"
         }
+        // How the app's process ended before, by Android's record: who ended the VPN (reports M96RJ5 and LS39HL,
+        // 2026-12-03: TCL's guard, which the report could not name).
+        try {
+            lines.addAll(exitLines(context))
+        } catch (t: Throwable) {
+            lines.add("(exits not read: ${t.javaClass.simpleName})")
+        }
         // The xray bridge's own warnings and failures, read before the check below connects to it.
         try {
             lines.addAll(xrayLines(io.nekohasekai.libbox.Libbox.xrayProblems().orEmpty()))
@@ -288,6 +296,31 @@ object SupportReport {
             lines.add("(server names not read: ${t.javaClass.simpleName})")
         }
         return lines
+    }
+
+    /** The exits Android recorded for the app, newest first, with who ended each when the record says it. */
+    private fun exitLines(context: Context): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return listOf("exits Android recorded: none kept before Android 11")
+        val exits = ExitReasons.recent(context, MAX_EXITS)
+        if (exits.isEmpty()) return listOf("exits Android recorded: none")
+        val zone = TimeZone.getDefault()
+        return listOf("exits Android recorded, newest first (the device's clock):") +
+            exits.map { "  " + ExitReasons.reportLine(it) { at -> clock(at, zone) } }
+    }
+
+    /**
+     * The previous run's record with Android's record of its end after the "ended" line: the first exit after the
+     * run last wrote is that process's end. Unchanged when the device restarted or nothing is recorded.
+     */
+    internal fun withItsEnd(
+        previousRun: List<String>,
+        exits: List<ExitReasons.Exit>,
+        zone: TimeZone = TimeZone.getDefault(),
+    ): List<String> {
+        val end = previousRun.lastOrNull()?.takeIf { it.startsWith("— ended: ") && !it.contains("restarted") } ?: return previousRun
+        val written = SessionJournal.writtenAt(previousRun) ?: return previousRun
+        val exit = ExitReasons.firstSince(exits, written) ?: return previousRun
+        return previousRun + ("— Android's record of that end: " + ExitReasons.reportLine(exit) { clock(it, zone) } + " —")
     }
 
     /** The config's server names and what the DNS servers say about them now (ServerNames), past the VPN while it is up. */

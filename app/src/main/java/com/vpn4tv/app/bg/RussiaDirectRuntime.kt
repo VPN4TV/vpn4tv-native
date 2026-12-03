@@ -33,7 +33,11 @@ import java.util.concurrent.atomic.AtomicInteger
  *   after two such sessions in a row it stays off until the app version or
  *   the lists change. A mark from before the device restarted does not count
  *   (report BSVV84, 2026-12-02: the user restarted the TV 1 min after a start
- *   whose servers did not answer, and the block went off for the next one).
+ *   whose servers did not answer, and the block went off for the next one),
+ *   nor one whose process a firmware's task killer ended, by Android's record
+ *   of the exit (Android 11+; TCL's guard, reports M96RJ5 and LS39HL of
+ *   2026-12-03). The memory managers' kills still count: the block's lists
+ *   cost memory at the start.
  * - Before a config with the block reaches the core it goes once through
  *   Libbox.checkConfig, cached by app version and the parts the block
  *   touches. That catches what box.New refuses (an old DNS rule field the
@@ -235,12 +239,19 @@ object RussiaDirectRuntime {
 
     private fun guardKey() = "${BuildConfig.VERSION_CODE}:${RussiaDirectLists.REVISION}"
 
-    /** The crash guard's mark: the version and lists it is for, and when the device booted ("57000:ab12|1796201881001"). */
-    internal fun markOf(key: String, bootAt: Long) = "$key|$bootAt"
+    /**
+     * The crash guard's mark: the version and lists it is for, when the device booted and when it was set
+     * ("57100:ab12|1796201881001|1796286001234").
+     */
+    internal fun markOf(key: String, bootAt: Long, armedAt: Long) = "$key|$bootAt|$armedAt"
 
-    /** A mark's key and boot time; an older build's mark is the key alone. */
-    internal fun readMark(mark: String): Pair<String, Long?> =
-        mark.substringBefore('|') to mark.substringAfter('|', "").toLongOrNull()
+    internal data class Mark(val key: String, val bootAt: Long?, val armedAt: Long?)
+
+    /** A mark's parts; 5.7.0's mark is the key alone. */
+    internal fun readMark(mark: String): Mark {
+        val parts = mark.split('|')
+        return Mark(parts[0], parts.getOrNull(1)?.toLongOrNull(), parts.getOrNull(2)?.toLongOrNull())
+    }
 
     /** Consumes a mark an earlier process left. Null: the block may go in. */
     @Synchronized
@@ -250,14 +261,22 @@ object RussiaDirectRuntime {
         var strikes = if (prefs.getString(KEY_STRIKES_FOR, null) == key) prefs.getInt(KEY_STRIKES, 0) else 0
         val mark = prefs.getString(KEY_PENDING, null)
         if (mark != null && !armedHere) {
-            val (pending, bootAt) = readMark(mark)
+            val (pending, bootAt, armedAt) = readMark(mark)
             // A restart of the whole device ends any process; it says nothing about the block.
             val restarted = bootAt != null && SessionJournal.deviceRestarted(bootAt, SessionJournal.bootTime())
             if (restarted && pending == key) {
                 SupportNotes.add("russia-direct: the last start with it ended with the device's restart, not counted")
             }
+            // Nor does a firmware's task killer, which ends the app by its own rule (TCL's guard killed one TV's VPN
+            // again and again, its restarts within seconds, and the block went off: reports M96RJ5, LS39HL).
+            val killedBy = if (pending == key && !restarted && armedAt != null) {
+                com.vpn4tv.app.utils.ExitReasons.firmwareKill(com.vpn4tv.app.utils.ExitReasons.firstExitSince(context, armedAt))
+            } else {
+                null
+            }
+            if (killedBy != null) SupportNotes.add("russia-direct: the last start with it was ended by $killedBy, not counted")
             // An older version's mark says nothing about this one.
-            val counts = pending == key && !restarted
+            val counts = pending == key && !restarted && killedBy == null
             if (counts) strikes++
             prefs.edit().remove(KEY_PENDING).putInt(KEY_STRIKES, strikes).putString(KEY_STRIKES_FOR, key).commit()
             if (counts) {
@@ -274,7 +293,10 @@ object RussiaDirectRuntime {
     @Synchronized
     private fun arm(context: Context) {
         // A reload while armed: the mark is on disk already, only the 30 s start over.
-        if (!armedHere) prefs(context).edit().putString(KEY_PENDING, markOf(guardKey(), SessionJournal.bootTime())).commit()
+        if (!armedHere) {
+            val now = System.currentTimeMillis()
+            prefs(context).edit().putString(KEY_PENDING, markOf(guardKey(), SessionJournal.bootTime(now), now)).commit()
+        }
         armedHere = true
         armToken.incrementAndGet()
     }

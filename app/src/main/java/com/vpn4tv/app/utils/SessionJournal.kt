@@ -97,7 +97,7 @@ object SessionJournal {
 
     /** How the run of [lines] ended, as the next launch sees it. */
     internal fun ended(lines: List<String>, now: Long, bootAt: Long): String {
-        val written = lines.firstOrNull { it.startsWith(WRITTEN) }?.removePrefix(WRITTEN)?.substringAfter("(")?.substringBefore(")")?.toLongOrNull()
+        val written = writtenAt(lines)
         val boot = lines.firstOrNull { it.startsWith(BOOT) }?.removePrefix(BOOT)?.substringAfter("(")?.substringBefore(")")?.toLongOrNull()
         val on = lines.firstOrNull { it.startsWith(VPN) }?.removePrefix(VPN)?.startsWith("on") == true
         val restarted = boot != null && deviceRestarted(boot, bootAt)
@@ -113,6 +113,10 @@ object SessionJournal {
             else -> "the VPN was off; the app's process ended later."
         } + stops + " —"
     }
+
+    /** When the run of [lines] last wrote its record (the wall clock, ms), or null. */
+    internal fun writtenAt(lines: List<String>): Long? =
+        lines.firstOrNull { it.startsWith(WRITTEN) }?.removePrefix(WRITTEN)?.substringAfter("(")?.substringBefore(")")?.toLongOrNull()
 
     /** A note was added: on the storage within [NOTES_DELAY_MS]. */
     fun notesChanged() = writeSoon(NOTES_DELAY_MS)

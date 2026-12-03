@@ -98,12 +98,7 @@ object ExitReasons {
             val seen = prefs.getLong(KEY_SEEN, 0L)
             // Newest first.
             val infos = am.getHistoricalProcessExitReasons(context.packageName, 0, 16).filter { it.timestamp > seen }
-            val exits = infos.map {
-                Exit(
-                    it.timestamp, it.reason, it.status, it.importance, it.pss, it.rss, it.description,
-                    selfRestart = it.processStateSummary?.contentEquals(SELF_RESTART) == true,
-                )
-            }
+            val exits = infos.map(::exitOf)
             if (exits.isEmpty()) {
                 // Nothing yet: what comes after this start is new.
                 if (firstRun) prefs.edit().putLong(KEY_SEEN, System.currentTimeMillis()).apply()
@@ -155,6 +150,101 @@ object ExitReasons {
         runCatching {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_GO_DUMP_AT, writtenAt).apply()
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun exitOf(info: ApplicationExitInfo) = Exit(
+        info.timestamp, info.reason, info.status, info.importance, info.pss, info.rss, info.description,
+        selfRestart = info.processStateSummary?.contentEquals(SELF_RESTART) == true,
+    )
+
+    /** The exits Android keeps for the app, newest first (Android 11+; empty before it or when it refuses). */
+    internal fun recent(context: Context, max: Int = 16): List<Exit> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        return try {
+            val am = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
+            am.getHistoricalProcessExitReasons(context.packageName, 0, max).map(::exitOf)
+        } catch (t: Throwable) {
+            emptyList()
+        }
+    }
+
+    /**
+     * How the process that ran at [since] (the wall clock, ms) ended: the first exit Android recorded at or after
+     * it. The app has one process, so that is its end. Null on Android 10 and older, or when none is recorded.
+     */
+    internal fun firstExitSince(context: Context, since: Long): Exit? = firstSince(recent(context), since)
+
+    internal fun firstSince(exits: List<Exit>, since: Long): Exit? =
+        exits.filter { it.timestamp >= since }.minByOrNull { it.timestamp }
+
+    /**
+     * A firmware's own task killer ended the process by its rule, not for memory and not for anything the app did:
+     * its name, by the exit's description; null when the description names none of these. Seen in exit reports
+     * (the analyzer's known-issues.md): TCL's guard "tguard-kill" (reports M96RJ5 and LS39HL, 2026-12-03: one TV,
+     * 25 kills since 11-21, each 1-3 min after the VPN's start, and its restarts within seconds), Xiaomi's
+     * "OneKeyClean" (the user's one-button clean), "GarbageClean" and "OptimizationClean", the ColorOS family's
+     * "o-stop(N)" and "o-kill(N)" (realme, OPPO, OnePlus). Memory managers are not here (HONOR's and Huawei's
+     * "iAwareR[LowMem…]", Android's memory limiter and low-memory killer): what the app holds is their cause.
+     */
+    internal fun firmwareKiller(description: String?): String? {
+        val text = description ?: return null
+        return when {
+            byTclGuard(text) -> "TCL's guard"
+            text.contains("OneKeyClean") -> "Xiaomi's one-button clean"
+            text.contains("GarbageClean") || text.contains("OptimizationClean") -> "Xiaomi's cleaner"
+            COLOROS_KILL.containsMatchIn(text) -> "the ColorOS guard"
+            else -> null
+        }
+    }
+
+    private val COLOROS_KILL = Regex("""(^|[^A-Za-z0-9-])o-(stop|kill)\(\d+\)""")
+
+    /**
+     * [exit] was a kill by a firmware's task killer ([firmwareKiller]): the words for a note, else null. A kill the
+     * app asked for itself (the connect watchdog) or a crash never is.
+     */
+    internal fun firmwareKill(exit: Exit?): String? {
+        if (exit == null || exit.selfRestart) return null
+        if (exit.reason != ApplicationExitInfo.REASON_SIGNALED && exit.reason != ApplicationExitInfo.REASON_OTHER) return null
+        val killer = firmwareKiller(exit.description) ?: return null
+        return "$killer (\"${exit.description.orEmpty().replace('\n', ' ').take(60)}\") at ${iso(exit.timestamp)}"
+    }
+
+    /**
+     * Who ended the process, in a few words, when the record says it: for "Send to support". Null when the record
+     * names no one (a kill by signal 9 without a description: Android or a firmware that does not sign).
+     */
+    internal fun whoEnded(exit: Exit): String? = when {
+        exit.selfRestart -> "the app restarted itself (its watchdog)"
+        firmwareKill(exit) != null -> firmwareKiller(exit.description)
+        exit.description?.contains("MemoryLimiter") == true -> "Android's memory limiter"
+        else -> when (exit.reason) {
+            ApplicationExitInfo.REASON_LOW_MEMORY -> "Android, for memory"
+            ApplicationExitInfo.REASON_CRASH -> "a crash in the app"
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> "a crash in native code (the core or a bridge)"
+            ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
+            ApplicationExitInfo.REASON_USER_REQUESTED -> "a stop from the system's settings"
+            ApplicationExitInfo.REASON_USER_STOPPED -> "the user"
+            ApplicationExitInfo.REASON_EXIT_SELF -> "the app ended itself"
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Android, for too much CPU"
+            REASON_FREEZER -> "Android froze it"
+            REASON_PACKAGE_UPDATED -> "an update"
+            else -> null
+        }
+    }
+
+    /**
+     * One exit for "Send to support": when by [clock], the record, and who ended it ("12-03 11:20:55 SIGNALED 9,
+     * foreground-service(125), 154 MB, \"tguard-kill\" — TCL's guard").
+     */
+    internal fun reportLine(exit: Exit, clock: (Long) -> String): String = buildString {
+        append(clock(exit.timestamp)).append(' ').append(reasonName(exit.reason))
+        if (exit.reason == ApplicationExitInfo.REASON_SIGNALED) append(' ').append(exit.status)
+        append(", ").append(importanceName(exit.importance))
+        append(", ").append(exit.pssKb / 1024).append(" MB")
+        exit.description?.takeIf { it.isNotBlank() }?.let { append(", \"").append(it.replace('\n', ' ').take(120)).append('"') }
+        whoEnded(exit)?.let { append(" — ").append(it) }
     }
 
     /**

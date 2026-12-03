@@ -128,10 +128,10 @@ class ServerNamesTest {
 
     @Test
     fun guardMarkCarriesTheBootTime() {
-        val mark = RussiaDirectRuntime.markOf("57001:abc", 1_796_201_881_001L)
-        assertEquals("57001:abc" to 1_796_201_881_001L, RussiaDirectRuntime.readMark(mark))
+        val mark = RussiaDirectRuntime.markOf("57001:abc", 1_796_201_881_001L, 1_796_202_000_000L)
+        assertEquals(1_796_201_881_001L, RussiaDirectRuntime.readMark(mark).bootAt)
         // 5.7.0's mark: the key alone.
-        assertEquals("57000:abc" to null, RussiaDirectRuntime.readMark("57000:abc"))
+        assertNull(RussiaDirectRuntime.readMark("57000:abc").bootAt)
     }
 
     @Test
@@ -139,6 +139,6 @@ class ServerNamesTest {
         val boot = 1_796_201_881_001L
         assertFalse(SessionJournal.deviceRestarted(boot, boot + 3_000))
         assertTrue(SessionJournal.deviceRestarted(boot, boot + 10 * 60_000))
-        assertNull(RussiaDirectRuntime.readMark("57000:abc").second)
+        assertNull(RussiaDirectRuntime.readMark("57000:abc").armedAt)
     }
 }
