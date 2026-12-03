@@ -590,24 +590,27 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             }
             if (fakeDnsAutoDisabled || globalStatus.value != Status.Started) return
 
-            // DISCRIMINATOR: the domain probe failed — but is that because the
-            // fakeip path is broken, or just because the proxy itself is down /
-            // the wrong server is selected? Connect to a stable anycast IP
-            // through the tunnel (no DNS, fakeip-independent). If THAT also
-            // fails, the proxy is down — NOT a FakeDNS fault — so don't strip
-            // FakeDNS (stripping wouldn't help and would silently forfeit the
-            // DNS-bypass for the session). Only disable when the proxy is
-            // provably alive but domain resolution via fakeip is broken.
-            if (!probeProxyAliveByIp()) {
-                Log.w(TAG, "FakeDNS health check: domain unreachable but proxy also down — not attributing to FakeDNS")
-                SupportNotes.add("check after the start: nothing answers through the tunnel, neither by name nor by address")
+            // The domain probe failed. Whether the proxy answers by address (a
+            // TLS handshake with a stable anycast IP, no DNS, fakeip-independent)
+            // only decides the words: FakeDNS goes off either way, as it did up
+            // to 5.7.0, where the probe was a TCP connect that the tun's own
+            // stack accepts, so it always said "the proxy answers" (report
+            // BSVV84: a dead server). Keeping FakeDNS on for a "dead" that is
+            // wrong (a bridge slower than the handshake's 5 s, an address the
+            // server's network drops) would leave every site by name dead for
+            // the session; turning it off for a dead server costs a reload and
+            // FakeDNS's DNS bypass for the session (owner, 2026-12-03).
+            val proxyAnswers = probeProxyAliveByIp()
+            if (fakeDnsAutoDisabled || globalStatus.value != Status.Started) return
+            if (proxyAnswers) {
+                Log.w(TAG, "FakeDNS health check FAILED — proxy alive but fakeip path broken; auto-disabling FakeDNS and reloading")
+                SupportNotes.add("fakedns: off for the session (the proxy answers, names through FakeDNS do not)")
+            } else {
+                Log.w(TAG, "FakeDNS health check: nothing answers by name or by address; FakeDNS off all the same")
+                SupportNotes.add("check after the start: nothing answers through the tunnel, neither by name nor by address; fakedns: off for the session all the same")
                 // What the device's networks and routes are at this moment (support case of 2026-11-21).
                 NetworkWatch.tunnelDead()
-                return
             }
-
-            Log.w(TAG, "FakeDNS health check FAILED — proxy alive but fakeip path broken; auto-disabling FakeDNS and reloading")
-            SupportNotes.add("fakedns: off for the session (the proxy answers, names through FakeDNS do not)")
             fakeDnsAutoDisabled = true
             // Diagnostic breadcrumb (read by support / next-launch crash tag).
             Application.application
@@ -633,30 +636,31 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      * "Russia direct" resolves Russian names at Yandex over TCP 53, outside
      * the tunnel. Where that port is closed (hotels, offices, some networks
      * abroad) Russian names would stop resolving. Ask for one through the
-     * tunnel after connect; if dns-ru does not answer while the proxy does,
-     * our DNS rule resolves through dns-direct for the session, and reload.
-     * Only ever falls back, once per session.
+     * tunnel after connect; if dns-ru does not answer, our DNS rule resolves
+     * through dns-direct for the session, and reload. Only ever falls back,
+     * once per session.
      */
     private fun runDnsRuHealthCheck() {
         try {
             Thread.sleep(4000) // let the tunnel + bridges settle
             fun wanted() = !RussiaDirectRuntime.dnsRuFallback && globalStatus.value == Status.Started
-            // A second round a minute later when the first cannot tell: the
-            // proxy was not up yet either (slow bridges, a start at boot).
-            for (round in 1..2) {
-                if (!wanted()) return
-                if (RussiaDirectRuntime.probeDnsRu(attempts = 3) { wanted() }) {
-                    Log.i(TAG, "dns-ru health check OK")
-                    return
-                }
-                if (!wanted()) return
-                if (probeProxyAliveByIp()) break
-                Log.w(TAG, "dns-ru health check: no answer, but the proxy is down too — not blaming dns-ru (round $round of 2)")
-                SupportNotes.add("check of the Russian DNS: nothing answers through the tunnel (round $round of 2)")
-                NetworkWatch.tunnelDead()
-                if (round == 2) return
-                Thread.sleep(60_000)
+            if (!wanted()) return
+            if (RussiaDirectRuntime.probeDnsRu(attempts = 3) { wanted() }) {
+                Log.i(TAG, "dns-ru health check OK")
+                return
             }
+            if (!wanted()) return
+            // Whether the proxy answers by address only decides the words: the
+            // fallback comes either way, as it did up to 5.7.0 (the probe was a
+            // TCP connect the tun accepts, always "alive"). A wrong "dead" would
+            // keep Russian names unresolved for the session; dns-direct for a
+            // dead tunnel costs nothing (owner, 2026-12-03).
+            if (!probeProxyAliveByIp()) {
+                Log.w(TAG, "dns-ru health check: no answer, and the proxy does not answer by address either; falling back all the same")
+                SupportNotes.add("check of the Russian DNS: no answer, nothing answers through the tunnel by address either; Russian names through dns-direct for the session all the same")
+                NetworkWatch.tunnelDead()
+            }
+            if (!wanted()) return
             Log.w(TAG, "dns-ru health check FAILED — Russian names resolve through dns-direct this session; reloading")
             RussiaDirectRuntime.dnsRuFallback = true
             if (globalStatus.value != Status.Started) return
@@ -672,17 +676,17 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     }
 
     /**
-     * Proxy-liveness discriminator: a TLS handshake with a stable anycast IP
-     * through the tunnel. By IP, so no DNS / fakeip involved — it isolates
-     * "proxy is forwarding" from "fakeip resolution works". Success on either
-     * IP = the selected outbound is alive.
+     * Whether the proxy answers by address: a TLS handshake with a stable
+     * anycast IP through the tunnel. By IP, so no DNS / fakeip involved.
+     * Success on either IP = the selected outbound forwards. It sets the
+     * words of the support notes only; the checks act the same either way
+     * (a "no" here can be a slow bridge, so it must not hold a fix back).
      *
      * A handshake, not a connect: the tun's own stack accepts a TCP connection
      * before the core has reached any server, so a connect said "the proxy
      * answers" for a server that did not even resolve (report BSVV84 and the
-     * emulator, 2026-12-02): FakeDNS went off for nothing and the support line
-     * misled. The server's answer to the ClientHello comes from the far end;
-     * whose certificate it is does not matter here.
+     * emulator, 2026-12-02). The server's answer to the ClientHello comes from
+     * the far end; whose certificate it is does not matter here.
      */
     private fun probeProxyAliveByIp(): Boolean {
         for (ip in listOf("1.1.1.1", "8.8.8.8")) {

@@ -48,8 +48,8 @@ import java.util.concurrent.atomic.AtomicInteger
  *   (BoxService); the block then stays off for the session, and the files are
  *   copied anew if the core could not read them.
  * - After connect, a DNS query for a Russian name goes through the tunnel; if
- *   dns-ru does not answer while the proxy does, our DNS rule resolves through
- *   dns-direct for the session.
+ *   dns-ru does not answer, our DNS rule resolves through dns-direct for the
+ *   session.
  */
 object RussiaDirectRuntime {
     private const val TAG = "RussiaDirect"
