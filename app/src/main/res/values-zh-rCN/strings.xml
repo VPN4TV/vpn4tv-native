@@ -725,4 +725,23 @@
     <plurals name="per_app_only_count">
         <item quantity="other">仅 %d 个应用使用 VPN</item>
     </plurals>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">在 Google Play 购买</string>
+    <string name="play_term_week">一周</string>
+    <string name="play_term_month">一个月</string>
+    <string name="play_term_half_year">六个月</string>
+    <string name="play_term_year">一年</string>
+    <string name="play_term_other">订阅</string>
+    <plurals name="play_devices">
+        <item quantity="other">%d 台设备</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="other">前 %d 天免费</item>
+    </plurals>
+    <string name="play_renews">订阅会自动续订，直到你在 Google Play 中取消。免费试用每个 Google 账号仅一次。</string>
+    <string name="play_unavailable">目前无法在 Google Play 购买：%1$s</string>
+    <string name="play_pending">付款仍在处理中。Google 确认后密钥会自动出现。</string>
+    <string name="play_setup_telegram">通过 Telegram 轻松设置</string>
+    <string name="play_order_number">订单号：%1$s</string>
+    <string name="play_manage">在 Google Play 中管理订阅</string>
 </resources>

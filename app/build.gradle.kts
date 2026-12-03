@@ -55,8 +55,8 @@ android {
         // checks our HTTPS (the own-infra connections by IP with a pinned SNI);
         // and a run on an Android 17 device (memory limiter, BAL, ECH).
         targetSdk = 36
-        versionCode = 57100
-        versionName = "5.7.1"
+        versionCode = 58000
+        versionName = "5.8.0"
         base.archivesName.set("VPN4TV-Native-${versionName}")
 
         // libbox.aar ships only armeabi-v7a + arm64-v8a; x86 variants would
@@ -186,6 +186,11 @@ dependencies {
     val roomVersion = "2.8.5"
     implementation("androidx.room:room-runtime:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
+
+    // Google Play Billing: a key bought as a Play subscription outside Russia and India (owner, 2026-12-03:
+    // «Чтобы вернуться в Гугл плей других стран кроме рф и Индии нам нужно реализовать покупку ключа через
+    // встроенный биллинг Гугла»). Play takes updates only with Billing Library 8 or later since 2026-08-31.
+    implementation("com.android.billingclient:billing-ktx:9.1.0")
 
     // WorkManager (subscription auto-update)
     // 2.11.x: WorkManager 2.12 and Navigation 2.10 need Android 7 (minSdk 24),

@@ -56,6 +56,13 @@ object SettingsKey {
     // installs too. To re-default everyone later, rename the key as above.
     const val ALL_THROUGH_VPN = "all_through_vpn"
 
+    // Google Play Billing (5.8.0): the account's Play country, the per-install obfuscatedAccountId, what the head
+    // said about this device's Play purchases (by key link) and when they were last sent to it.
+    const val PLAY_COUNTRY = "play_country"
+    const val PLAY_ACCOUNT_ID = "play_account_id"
+    const val PLAY_PURCHASES = "play_purchases"
+    const val PLAY_RESTORED_AT = "play_restored_at"
+
     const val PRIVILEGE_SETTINGS_ENABLED = "hide_settings_enabled"
     const val PRIVILEGE_SETTINGS_LIST = "hide_settings_list"
     const val PRIVILEGE_SETTINGS_INTERFACE_RENAME_ENABLED = "hide_settings_interface_rename_enabled"

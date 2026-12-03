@@ -663,4 +663,25 @@
         <item quantity="many">Solo %d apps usan la VPN</item>
         <item quantity="other">Solo %d apps usan la VPN</item>
     </plurals>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">Comprar en Google Play</string>
+    <string name="play_term_week">Semana</string>
+    <string name="play_term_month">Mes</string>
+    <string name="play_term_half_year">6 meses</string>
+    <string name="play_term_year">Año</string>
+    <string name="play_term_other">Suscripción</string>
+    <plurals name="play_devices">
+        <item quantity="one">%d dispositivo</item>
+        <item quantity="other">%d dispositivos</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="one">%d día gratis primero</item>
+        <item quantity="other">%d días gratis primero</item>
+    </plurals>
+    <string name="play_renews">La suscripción se renueva sola hasta que la canceles en Google Play. El periodo gratis se da una vez por cuenta de Google.</string>
+    <string name="play_unavailable">La compra en Google Play no está disponible ahora: %1$s</string>
+    <string name="play_pending">El pago aún se está procesando. La clave aparecerá cuando Google lo confirme.</string>
+    <string name="play_setup_telegram">Configurar fácilmente por Telegram</string>
+    <string name="play_order_number">Número de pedido: %1$s</string>
+    <string name="play_manage">Gestionar la suscripción en Google Play</string>
 </resources>

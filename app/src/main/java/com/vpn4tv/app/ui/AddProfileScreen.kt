@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import com.vpn4tv.app.R
+import com.vpn4tv.app.billing.PlayBilling
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.vpn4tv.app.bg.BoxService
@@ -122,6 +123,12 @@ fun AddKeyContent(
     val formattedCode = remember(code10) {
         "${code10[0]} ${code10.substring(1, 4)} ${code10.substring(4, 7)} ${code10.substring(7)}"
     }
+    // Google Play country (5.8.0): outside Russia and India the key is bought in Play, and the bot opens with
+    // the mark gp_ in front of the device's id (the bot then offers to set up, purchase only behind «Не хочу
+    // разбираться», owner 2026-12-03). The country kept from the last time is used until Play answers again.
+    val playCountry by produceState(PlayBilling.knownCountry()) { value = PlayBilling.country() }
+    val inPlay = PlayBilling.buysInPlay(playCountry)
+    val botStart = if (inPlay) "gp_$uuid" else uuid
 
     // The Telegram name the bot sent is kept as well; the rest starts afresh
     // (an import cut off by the recreation is redone from the server's copy).
@@ -273,9 +280,9 @@ fun AddKeyContent(
     // own pixels (see QrImage).
     val qrSize = if (Device.isTv) 200.dp else 180.dp
     val qrPixels = with(LocalDensity.current) { qrSize.roundToPx() }
-    val qrBitmap by produceState<Bitmap?>(initialValue = null, uuid, qrPixels) {
+    val qrBitmap by produceState<Bitmap?>(initialValue = null, botStart, qrPixels) {
         value = withContext(Dispatchers.Default) {
-            generateQrBitmap("https://telegram.me/VPN4TV_Bot?start=$uuid", qrPixels)
+            generateQrBitmap("https://telegram.me/VPN4TV_Bot?start=$botStart", qrPixels)
         }
     }
     val colors = MaterialTheme.colorScheme
@@ -288,6 +295,14 @@ fun AddKeyContent(
         verticalArrangement = verticalArrangement,
     ) {
         Spacer(Modifier.height(16.dp))
+        if (inPlay && !isDone) {
+            PlayPurchaseSection(onKeyAdded = {
+                isDone = true
+                status = "done"
+                scope.launch { delay(1000); onProfileAdded() }
+            })
+            Spacer(Modifier.height(24.dp))
+        }
         if (Device.isTv) {
             // TV: the code is typed in Telegram on a phone, or the QR is
             // scanned with it — side by side. One focus stop: TalkBack on
@@ -350,10 +365,10 @@ fun AddKeyContent(
             }
             Spacer(Modifier.height(8.dp))
             Button(
-                onClick = { openTelegram(context, "VPN4TV_Bot", uuid) },
+                onClick = { openTelegram(context, "VPN4TV_Bot", botStart) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
-                Text(stringResource(R.string.open_telegram_bot), fontSize = 16.sp)
+                Text(stringResource(if (inPlay) R.string.play_setup_telegram else R.string.open_telegram_bot), fontSize = 16.sp)
             }
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.phone_add_hint), style = MaterialTheme.typography.bodyMedium,
@@ -507,7 +522,10 @@ private suspend fun pollServer(id: String): PollOutcome {
         // redeliver=1: the server keeps a key it handed out for 3 minutes and
         // gives it again to this id's next poll (an answer can be lost on the
         // way, as on a frozen iPhone app, 2026-11-08); safe with importStarted.
-        val primaryUrl = "https://api.vpn4tv.com/poll?uuid=$id&redeliver=1"
+        // src=gp: this device buys in Play, so the bot shows its setup-first answer to the 10 digits typed by
+        // hand as well (the head keeps the mark for a day).
+        val src = if (PlayBilling.buysInPlay(PlayBilling.knownCountry())) "&src=gp" else ""
+        val primaryUrl = "https://api.vpn4tv.com/poll?uuid=$id&redeliver=1$src"
         val endpoints = com.vpn4tv.app.converter.HwidService.endpointsWithMirror(primaryUrl)
         var reachedAny = false
         for (url in endpoints) {

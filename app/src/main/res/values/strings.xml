@@ -749,4 +749,25 @@
     <string name="channel_auto_desc">The fastest server of your key</string>
     <string name="channel_server">Server %1$s</string>
     <string name="channel_server_desc">A server of your key</string>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">Buy in Google Play</string>
+    <string name="play_term_week">Week</string>
+    <string name="play_term_month">Month</string>
+    <string name="play_term_half_year">6 months</string>
+    <string name="play_term_year">Year</string>
+    <string name="play_term_other">Subscription</string>
+    <plurals name="play_devices">
+        <item quantity="one">%d device</item>
+        <item quantity="other">%d devices</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="one">%d day free first</item>
+        <item quantity="other">%d days free first</item>
+    </plurals>
+    <string name="play_renews">The subscription renews by itself until you cancel it in Google Play. A free trial is given once per Google account.</string>
+    <string name="play_unavailable">Buying in Google Play is not available right now: %1$s</string>
+    <string name="play_pending">The payment is still being processed. The key will appear when Google confirms it.</string>
+    <string name="play_setup_telegram">Set up conveniently via Telegram</string>
+    <string name="play_order_number">Order number: %1$s</string>
+    <string name="play_manage">Manage the subscription in Google Play</string>
 </resources>

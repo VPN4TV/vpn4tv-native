@@ -97,6 +97,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         installTvBackGuard()
 
+        // Google Play Billing (5.8.0): the account's Play country is asked anew, and where keys are bought in Play
+        // its subscriptions go to the head again (at most every 6 hours): a reinstall or a new device gets its key
+        // back, a renewal its new term. Off the main thread; nothing happens where Play is absent.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { com.vpn4tv.app.billing.PlayBilling.restore() }
+        }
+
         // Fire-and-forget Play in-app update check. Will only actually
         // prompt when Play Store has a release with priority >= 4 and
         // the installed version is older. On non-GMS / direct-APK

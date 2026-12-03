@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,7 +22,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.vpn4tv.app.R
+import com.vpn4tv.app.billing.PlayBilling
+import com.vpn4tv.app.billing.PlayKeys
 import com.vpn4tv.app.database.Profile
 import com.vpn4tv.app.database.ProfileManager
 import com.vpn4tv.app.database.Settings
@@ -151,6 +155,7 @@ fun ProfilesScreen(
     }
 
     // TV: a row is one control; its actions open here, the first in focus.
+    val dialogContext = LocalContext.current
     actionsFor?.let { profile ->
         val firstAction = remember(profile) { FocusRequester() }
         LaunchedEffect(profile) {
@@ -179,7 +184,12 @@ fun ProfilesScreen(
                     } else {
                         Modifier
                     }
+                    val bought = remember(profile) { PlayKeys.boughtFor(profile.typed.remoteURL) }
+                    if (bought != null) {
+                        DialogAction(stringResource(R.string.play_manage), Modifier) { actionsFor = null; openPlaySubscriptions(dialogContext) }
+                    }
                     DialogAction(stringResource(R.string.profile_action_delete), focus) { actionsFor = null; deleteAsked = profile }
+                    bought?.orderId?.let { TvText(stringResource(R.string.play_order_number, it)) }
                 }
             },
         ) {
@@ -279,7 +289,13 @@ private fun PhoneProfileRow(
     onDelete: () -> Unit,
 ) {
     val host = profile.host()
-    val supporting: (@Composable () -> Unit)? = if (host.isNotEmpty()) { { Text(host) } } else null
+    // A key bought in Google Play: its order number (support finds the buyer by it, there is no Telegram) and
+    // the way to Play's own page of the subscription.
+    val bought = remember(profile.typed.remoteURL) { PlayKeys.boughtFor(profile.typed.remoteURL) }
+    val order = bought?.orderId?.let { stringResource(R.string.play_order_number, it) }
+    val lines = listOfNotNull(host.ifEmpty { null }, order)
+    val supporting: (@Composable () -> Unit)? = if (lines.isNotEmpty()) { { Text(lines.joinToString("\n")) } } else null
+    val context = LocalContext.current
     ListItem(
         modifier = Modifier.fillMaxWidth().readableWidth(ContentWidth.list)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
@@ -288,6 +304,11 @@ private fun PhoneProfileRow(
         supportingContent = supporting,
         trailingContent = {
             Row {
+                if (bought != null) {
+                    IconButton(onClick = { openPlaySubscriptions(context) }) {
+                        Icon(Icons.Default.Payments, stringResource(R.string.play_manage))
+                    }
+                }
                 if (profile.typed.type == TypedProfile.Type.Remote) {
                     IconButton(onClick = onUpdate) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.action_update_key_named, profile.name))
@@ -299,6 +320,17 @@ private fun PhoneProfileRow(
             }
         },
     )
+}
+
+/** Play's page of the VPN4TV subscription on this Google account: renewal, payment method, cancelling. */
+private fun openPlaySubscriptions(context: android.content.Context) {
+    val url = "https://play.google.com/store/account/subscriptions?sku=${PlayBilling.PRODUCT_ID}&package=${context.packageName}"
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }
 
 /** The check of the selected key: only seen, the row says "selected" itself. */

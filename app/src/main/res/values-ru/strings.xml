@@ -750,4 +750,29 @@
     <string name="tailscale_ping_stop">Остановить</string>
     <string name="tailscale_ping_direct">Прямое соединение</string>
     <string name="tailscale_ping_derp">Соединение через ретранслятор DERP</string>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">Купить в Google Play</string>
+    <string name="play_term_week">Неделя</string>
+    <string name="play_term_month">Месяц</string>
+    <string name="play_term_half_year">Полгода</string>
+    <string name="play_term_year">Год</string>
+    <string name="play_term_other">Подписка</string>
+    <plurals name="play_devices">
+        <item quantity="one">%d устройство</item>
+        <item quantity="few">%d устройства</item>
+        <item quantity="many">%d устройств</item>
+        <item quantity="other">%d устройства</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="one">%d день бесплатно</item>
+        <item quantity="few">%d дня бесплатно</item>
+        <item quantity="many">%d дней бесплатно</item>
+        <item quantity="other">%d дня бесплатно</item>
+    </plurals>
+    <string name="play_renews">Подписка продлевается сама, пока вы не отмените её в Google Play. Бесплатный период даётся один раз на аккаунт Google.</string>
+    <string name="play_unavailable">Покупка в Google Play сейчас недоступна: %1$s</string>
+    <string name="play_pending">Оплата ещё обрабатывается. Ключ появится, когда Google её подтвердит.</string>
+    <string name="play_setup_telegram">Настроить удобно через Телеграм</string>
+    <string name="play_order_number">Номер покупки: %1$s</string>
+    <string name="play_manage">Управлять подпиской в Google Play</string>
 </resources>

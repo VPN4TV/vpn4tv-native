@@ -731,4 +731,23 @@
         <item quantity="one">فقط %d برنامه از VPN استفاده می‌کند</item>
         <item quantity="other">فقط %d برنامه از VPN استفاده می‌کنند</item>
     </plurals>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">خرید در Google Play</string>
+    <string name="play_term_week">هفته</string>
+    <string name="play_term_month">ماه</string>
+    <string name="play_term_half_year">۶ ماه</string>
+    <string name="play_term_year">سال</string>
+    <string name="play_term_other">اشتراک</string>
+    <plurals name="play_devices">
+        <item quantity="other">%d دستگاه</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="other">%d روز اول رایگان</item>
+    </plurals>
+    <string name="play_renews">اشتراک تا زمانی که آن را در Google Play لغو کنید خودکار تمدید می‌شود. دورهٔ رایگان یک بار برای هر حساب Google داده می‌شود.</string>
+    <string name="play_unavailable">خرید در Google Play اکنون در دسترس نیست: %1$s</string>
+    <string name="play_pending">پرداخت هنوز در حال پردازش است. کلید پس از تأیید Google ظاهر می‌شود.</string>
+    <string name="play_setup_telegram">راه‌اندازی آسان از طریق تلگرام</string>
+    <string name="play_order_number">شمارهٔ سفارش: %1$s</string>
+    <string name="play_manage">مدیریت اشتراک در Google Play</string>
 </resources>

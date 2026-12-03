@@ -101,9 +101,19 @@ object Settings {
      * direct ("Russia direct", BoxService/RussiaDirect), for everyone without
      * a question, updated installs included. On by default in Ukrainian time
      * zones, where Russian sites are blocked locally, until the user picks a
-     * side: the default is read anew while the key has no entry.
+     * side: the default is read anew while the key has no entry. On by default too where the Play account's
+     * country is known and is not Russia (owner, 2026-12-03, for buyers in Play outside Russia).
      */
-    var allThroughVpn by dataStore.boolean(SettingsKey.ALL_THROUGH_VPN) { inUkrainianTimeZone() }
+    var allThroughVpn by dataStore.boolean(SettingsKey.ALL_THROUGH_VPN) {
+        inUkrainianTimeZone() || playCountry.let { it.isNotEmpty() && it != "RU" }
+    }
+
+    /** The Play account's country (BillingConfig), "" until Play answered: RU and IN keep the bot. */
+    var playCountry by dataStore.string(SettingsKey.PLAY_COUNTRY) { "" }
+    var playAccountId by dataStore.string(SettingsKey.PLAY_ACCOUNT_ID) { "" }
+    /** JSON: key link → {orderId, state, expiresAt, productId, token}, as the head last answered. */
+    var playPurchases by dataStore.string(SettingsKey.PLAY_PURCHASES) { "" }
+    var playRestoredAt by dataStore.long(SettingsKey.PLAY_RESTORED_AT) { 0L }
 
     fun inUkrainianTimeZone(): Boolean = try {
         java.util.TimeZone.getDefault().id in UKRAINIAN_TIME_ZONES
