@@ -323,7 +323,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) {
+        // With [tvBackGuard] the guard alone debounces: Android 16 hands the
+        // BACK key down here first and then, unhandled, to the guard 2 ms
+        // later, so a debounce here too made the guard drop every BACK.
+        if (tvBackGuard == null && event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) {
             if (duplicateBack()) return true // swallow the duplicate
         }
         return super.dispatchKeyEvent(event)

@@ -166,21 +166,30 @@ object SessionJournal {
     /** Now, on the calling thread: before the process may go (a stop, a kill the app sees coming). */
     fun writeNow() = write()
 
+    /**
+     * One write at a time: two at once (the executor's and a [writeNow]) shared run.txt.tmp, and the one
+     * whose rename found no tmp deleted the record the other had just put in place (2988 rounds of 3000
+     * in SessionJournalTest.twoWritesAtOnceKeepTheRecord).
+     */
+    private val writing = Any()
+
     private fun write() {
-        // Outside this object's lock: SupportNotes calls notesChanged holding its own.
-        val notes = SupportNotes.snapshot()
-        val text: String
-        val file: File
-        synchronized(this) {
-            pending = null
-            pendingAt = Long.MAX_VALUE
-            file = dir?.let { File(it, RUN) } ?: return
-            text = record(System.currentTimeMillis(), notes, core.toList())
-        }
-        try {
-            writeAtomically(file, text)
-        } catch (t: Throwable) {
-            Log.w(TAG, "the run's record not written: ${t.message}")
+        synchronized(writing) {
+            // Outside this object's lock: SupportNotes calls notesChanged holding its own.
+            val notes = SupportNotes.snapshot()
+            val text: String
+            val file: File
+            synchronized(this) {
+                pending = null
+                pendingAt = Long.MAX_VALUE
+                file = dir?.let { File(it, RUN) } ?: return
+                text = record(System.currentTimeMillis(), notes, core.toList())
+            }
+            try {
+                writeAtomically(file, text)
+            } catch (t: Throwable) {
+                Log.w(TAG, "the run's record not written: ${t.message}")
+            }
         }
     }
 
@@ -207,7 +216,8 @@ object SessionJournal {
     internal fun writeAtomically(file: File, text: String) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
+        // Only when the tmp is there: without it, deleting the target leaves no record at all.
+        if (!tmp.renameTo(file) && tmp.exists()) {
             file.delete()
             tmp.renameTo(file)
         }
