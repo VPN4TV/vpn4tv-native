@@ -355,7 +355,7 @@ private fun TvHome(
             TvHomeCenter(m, onConnectButton, connectFocus, onServers = opener(5, onServers),
                 serverCardModifier = openerFocusModifier(5), onConnectFocused = { focusPlaced = true })
             TvTextButton(onClick = opener(6, onAddProfile), modifier = openerFocusModifier(6), focusedScale = 1.05f) {
-                TvText(stringResource(R.string.link_add_telegram), style = type.titleSmall)
+                TvText(stringResource(if (rememberBuysInPlay()) R.string.link_add_key else R.string.link_add_telegram), style = type.titleSmall)
             }
         }
     }
@@ -481,7 +481,7 @@ private fun PhoneHome(
                     SessionLine(m, 14.sp)
                 }
                 TextButton(onClick = onAddProfile, modifier = Modifier.padding(bottom = 8.dp)) {
-                    Text(stringResource(R.string.link_add_telegram), fontSize = 16.sp)
+                    Text(stringResource(if (rememberBuysInPlay()) R.string.link_add_key else R.string.link_add_telegram), fontSize = 16.sp)
                 }
             }
         }

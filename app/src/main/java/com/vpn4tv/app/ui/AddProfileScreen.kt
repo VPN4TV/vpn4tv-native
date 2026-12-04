@@ -76,7 +76,10 @@ fun AddProfileScreen(onBack: () -> Unit, onProfileAdded: () -> Unit, onLanImport
             }
         }
     }
-    ScreenScaffold(title = stringResource(R.string.title_add_subscription), onBack = onBack) { padding ->
+    ScreenScaffold(
+        title = stringResource(if (rememberBuysInPlay()) R.string.title_buy_or_add_key else R.string.title_add_subscription),
+        onBack = onBack,
+    ) { padding ->
         AddKeyContent(
             onProfileAdded = onProfileAdded,
             onLanImport = onLanImport,

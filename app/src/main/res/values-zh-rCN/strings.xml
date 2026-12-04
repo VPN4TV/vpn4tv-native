@@ -744,4 +744,6 @@
     <string name="play_setup_telegram">通过 Telegram 轻松设置</string>
     <string name="play_order_number">订单号：%1$s</string>
     <string name="play_manage">在 Google Play 中管理订阅</string>
+    <string name="link_add_key">购买或添加密钥 →</string>
+    <string name="title_buy_or_add_key">购买或添加密钥</string>
 </resources>

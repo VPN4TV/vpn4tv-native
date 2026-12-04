@@ -770,4 +770,6 @@
     <string name="play_setup_telegram">Set up conveniently via Telegram</string>
     <string name="play_order_number">Order number: %1$s</string>
     <string name="play_manage">Manage the subscription in Google Play</string>
+    <string name="link_add_key">Buy or add a key →</string>
+    <string name="title_buy_or_add_key">Buy or add a key</string>
 </resources>

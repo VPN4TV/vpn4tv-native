@@ -684,4 +684,6 @@
     <string name="play_setup_telegram">Configurar fácilmente por Telegram</string>
     <string name="play_order_number">Número de pedido: %1$s</string>
     <string name="play_manage">Gestionar la suscripción en Google Play</string>
+    <string name="link_add_key">Comprar o agregar clave →</string>
+    <string name="title_buy_or_add_key">Comprar o agregar clave</string>
 </resources>

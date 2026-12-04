@@ -775,4 +775,6 @@
     <string name="play_setup_telegram">Настроить удобно через Телеграм</string>
     <string name="play_order_number">Номер покупки: %1$s</string>
     <string name="play_manage">Управлять подпиской в Google Play</string>
+    <string name="link_add_key">Купить или добавить ключ →</string>
+    <string name="title_buy_or_add_key">Купить или добавить ключ</string>
 </resources>

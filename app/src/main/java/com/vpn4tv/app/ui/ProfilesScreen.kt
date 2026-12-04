@@ -148,7 +148,7 @@ fun ProfilesScreen(
                 ) {
                     TvIcon(Icons.Default.Add, null, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
-                    TvText(stringResource(R.string.action_add_telegram), style = TvMaterialTheme.typography.titleMedium)
+                    TvText(stringResource(if (rememberBuysInPlay()) R.string.title_buy_or_add_key else R.string.action_add_telegram), style = TvMaterialTheme.typography.titleMedium)
                 }
             }
         }

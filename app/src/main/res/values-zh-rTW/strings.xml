@@ -747,4 +747,6 @@
     <string name="play_setup_telegram">透過 Telegram 輕鬆設定</string>
     <string name="play_order_number">訂單編號：%1$s</string>
     <string name="play_manage">在 Google Play 中管理訂閱</string>
+    <string name="link_add_key">購買或新增金鑰 →</string>
+    <string name="title_buy_or_add_key">購買或新增金鑰</string>
 </resources>

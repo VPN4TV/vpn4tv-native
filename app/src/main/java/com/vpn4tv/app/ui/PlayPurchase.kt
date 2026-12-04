@@ -135,6 +135,17 @@ private fun Label(text: String, title: Boolean = false, muted: Boolean = false, 
     }
 }
 
+/**
+ * Whether this device's Play account buys the key in Play (outside Russia and India): the country kept from the
+ * last time at once, then Play's answer. Where it does, nothing in the app says «add a key through Telegram»
+ * (owner, 2026-12-03: «у тебя ложное "Добавить ключ через Телеграм" на неру-аккаунтах»).
+ */
+@Composable
+fun rememberBuysInPlay(): Boolean {
+    val country by androidx.compose.runtime.produceState(PlayBilling.knownCountry()) { value = PlayBilling.country() }
+    return PlayBilling.buysInPlay(country)
+}
+
 private fun termOf(basePlanId: String): Int = when (basePlanId) {
     "p1w" -> R.string.play_term_week
     "p1m" -> R.string.play_term_month
