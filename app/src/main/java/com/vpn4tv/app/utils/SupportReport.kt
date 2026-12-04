@@ -180,6 +180,9 @@ object SupportReport {
         "logLines" to logLines,
         "tv" to context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
         "abi" to Build.SUPPORTED_ABIS.firstOrNull(),
+        // Google Play's pre-launch robot (Firebase Test Lab) presses every button after each upload to a test track:
+        // its reports are marked so the analyzer on bell and the head skip them (2TCBMP, Pixel 5, 2026-12-04).
+        "testLab" to (android.provider.Settings.System.getString(context.contentResolver, "firebase.test.lab") == "true"),
         // The firmware and its kernel: cases of one kind are told apart by them (a kernel before 5.7 does not let
         // an app tie a socket to an interface, see NetworkReport), and a TV's second user has networks of its own.
         "firmware" to Build.FINGERPRINT,
@@ -296,8 +299,59 @@ object SupportReport {
         } catch (t: Throwable) {
             lines.add("(server names not read: ${t.javaClass.simpleName})")
         }
+        try {
+            lines.addAll(keyLines())
+        } catch (t: Throwable) {
+            lines.add("(keys not read: ${t.javaClass.simpleName})")
+        }
         return lines
     }
+
+    /**
+     * Each key: where it came from and the label of its servers, so the head finds the person by the report's code
+     * and the bot can ask what does not work (owner, 2026-12-04: «у нас же там есть имена ключей, в них последние 6
+     * цифр тг ид», «тогда надо помечать еще, гп-покупка, или тг»). No links, no passwords: the source, the label (the
+     * last six digits of the Telegram id in our servers' names, «DE11 · 123456»), the servers' short names.
+     */
+    private fun keyLines(): List<String> {
+        val selected = Settings.selectedProfile
+        val profiles = kotlinx.coroutines.runBlocking { com.vpn4tv.app.database.ProfileManager.list() }
+        if (profiles.isEmpty()) return listOf("keys: none")
+        return profiles.map { p ->
+            val url = p.typed.remoteURL
+            val bought = com.vpn4tv.app.billing.PlayKeys.boughtFor(url)
+            val source = when {
+                bought != null -> "play" + (bought.orderId?.let { " (order $it)" } ?: "")
+                OUR_KEY.containsMatchIn(url) -> "bot"
+                else -> "own"
+            }
+            val tags = runCatching { tagsOf(JSONObject(File(p.typed.path).readText())) }.getOrDefault(emptyList())
+            keyLine(p.name, source, tags, p.id == selected)
+        }
+    }
+
+    private val OUR_KEY = Regex("""^https://(api\.vpn4tv\.com|bell\.a4e\.ar)/configs/""")
+
+    private fun tagsOf(config: JSONObject): List<String> {
+        val tags = ArrayList<String>()
+        for (section in listOf("outbounds", "endpoints")) {
+            val items = config.optJSONArray(section) ?: continue
+            for (i in 0 until items.length()) items.optJSONObject(i)?.optString("tag")?.takeIf { it.isNotEmpty() }?.let(tags::add)
+        }
+        return tags
+    }
+
+    /** «key "VPN4TV Premium" (selected): source: bot; label 123456; servers: DE11 DE11N EE13H». */
+    internal fun keyLine(name: String, source: String, tags: List<String>, selected: Boolean): String {
+        val ours = tags.mapNotNull { LABELLED.matchEntire(it.trim()) }
+        val labels = ours.map { it.groupValues[2] }.distinct()
+        val servers = ours.map { it.groupValues[1].trim().split(' ').first() }.distinct()
+        val label = if (labels.isEmpty()) "none" else labels.joinToString(",")
+        val list = if (servers.isEmpty()) "" else "; servers: " + servers.joinToString(" ")
+        return "key \"$name\"" + (if (selected) " (selected)" else "") + ": source: $source; label $label$list"
+    }
+
+    private val LABELLED = Regex("""^(.+?) · (\d{6})$""")
 
     /** The exits Android recorded for the app, newest first, with who ended each when the record says it. */
     private fun exitLines(context: Context): List<String> {
