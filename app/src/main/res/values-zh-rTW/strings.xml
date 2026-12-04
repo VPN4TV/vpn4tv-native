@@ -750,4 +750,5 @@
     <string name="link_add_key">購買或新增金鑰 →</string>
     <string name="title_buy_or_add_key">購買或新增金鑰</string>
     <string name="play_change_plan_hint">你已有訂閱。所選方案將取代目前方案，剩餘時間會折算。</string>
+    <string name="play_already_owned">你的 Google 帳戶已訂閱此方案。</string>
 </resources>

@@ -77,6 +77,8 @@ object PlayBilling {
         data class KeyAdded(val name: String) : Event
         data object Pending : Event
         data object Cancelled : Event
+        /** The term chosen is the one this Google account already has. */
+        data object AlreadyOwned : Event
         data class Failed(val why: String) : Event
     }
 
@@ -89,7 +91,10 @@ object PlayBilling {
             BillingClient.BillingResponseCode.OK -> purchases.orEmpty().forEach { p -> scope.launch { take(p) } }
             BillingClient.BillingResponseCode.USER_CANCELED -> eventFlow.tryEmit(Event.Cancelled)
             // Already bought on this Google account: the key comes back like a restore.
-            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> scope.launch { restore(force = true, announce = true) }
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                eventFlow.tryEmit(Event.AlreadyOwned)
+                scope.launch { restore(force = true, announce = true) }
+            }
             else -> eventFlow.tryEmit(Event.Failed(describe(result)))
         }
     }
@@ -269,8 +274,12 @@ object PlayBilling {
             PlayKeys.redeem(p.purchaseToken, p.products.firstOrNull() ?: PRODUCT_ID) as? PlayKeys.Outcome.Key
         }
         val latest = keys.maxByOrNull { it.expiresAt.orEmpty() } ?: return@withLock
+        // Announced only when the key was not in the app yet: the add-key screen closes on KeyAdded, and with the
+        // subscription's key already there it closed at once, leaving no way to change the term (owner,
+        // 2026-12-04: «при нажатии "купить или добавить" он уходит сразу в добавление»).
+        val known = PlayKeys.hasKey(latest.url)
         val added = PlayKeys.addKey(Application.application, latest)
-        if (announce) eventFlow.tryEmit(added.fold({ Event.KeyAdded(it) }, { Event.Failed(it.message ?: "") }))
+        if (announce && !known) eventFlow.tryEmit(added.fold({ Event.KeyAdded(it) }, { Event.Failed(it.message ?: "") }))
     }
 
     /** Random per installation: Play's obfuscatedAccountId, which the head keeps beside the purchase. */

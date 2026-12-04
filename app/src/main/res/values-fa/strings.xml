@@ -753,4 +753,5 @@
     <string name="link_add_key">خرید یا افزودن کلید ←</string>
     <string name="title_buy_or_add_key">خرید یا افزودن کلید</string>
     <string name="play_change_plan_hint">شما اشتراک دارید. طرحی که انتخاب کنید جایگزین آن می‌شود و زمان باقی‌مانده حساب می‌شود.</string>
+    <string name="play_already_owned">این طرح از قبل روی حساب Google شما فعال است.</string>
 </resources>

@@ -778,4 +778,5 @@
     <string name="link_add_key">Купить или добавить ключ →</string>
     <string name="title_buy_or_add_key">Купить или добавить ключ</string>
     <string name="play_change_plan_hint">Подписка уже оформлена. Выбранный тариф заменит нынешний, оставшееся время засчитается.</string>
+    <string name="play_already_owned">Этот тариф уже оформлен на вашем аккаунте Google.</string>
 </resources>

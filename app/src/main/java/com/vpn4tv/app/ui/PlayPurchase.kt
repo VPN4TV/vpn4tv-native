@@ -55,6 +55,7 @@ fun PlayPurchaseSection(onKeyAdded: () -> Unit, modifier: Modifier = Modifier) {
     var busy by remember { mutableStateOf(false) }
     var subscribed by remember { mutableStateOf(false) }
     val pendingText = stringResource(R.string.play_pending)
+    val ownedText = stringResource(R.string.play_already_owned)
 
     LaunchedEffect(Unit) {
         PlayBilling.plans().fold({ plans = it }, { failure = it.message ?: it.javaClass.simpleName })
@@ -69,6 +70,7 @@ fun PlayPurchaseSection(onKeyAdded: () -> Unit, modifier: Modifier = Modifier) {
                 is PlayBilling.Event.KeyAdded -> onKeyAdded()
                 PlayBilling.Event.Pending -> message = pendingText
                 PlayBilling.Event.Cancelled -> message = null
+                PlayBilling.Event.AlreadyOwned -> message = ownedText
                 is PlayBilling.Event.Failed -> message = event.why
             }
         }

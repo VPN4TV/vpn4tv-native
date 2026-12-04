@@ -96,6 +96,11 @@ object PlayKeys {
         ProfileImporter.importFromText(context, key.url)
     }
 
+    /** Whether the app already has the key with this link. */
+    suspend fun hasKey(url: String): Boolean = withContext(Dispatchers.IO) {
+        ProfileManager.list().any { it.typed.remoteURL == url }
+    }
+
     /** A purchase not taken yet (pending payment, the head not reached): asked again after 30 s, 2 and 10 min. */
     fun retryLater(token: String, productId: String) {
         scope.launch {

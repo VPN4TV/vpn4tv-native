@@ -773,4 +773,5 @@
     <string name="link_add_key">Buy or add a key →</string>
     <string name="title_buy_or_add_key">Buy or add a key</string>
     <string name="play_change_plan_hint">You already have a subscription. The plan you choose replaces it; the time left is credited.</string>
+    <string name="play_already_owned">This plan is already on your Google account.</string>
 </resources>
