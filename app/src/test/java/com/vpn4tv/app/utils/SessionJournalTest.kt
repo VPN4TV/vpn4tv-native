@@ -107,6 +107,21 @@ class SessionJournalTest {
     }
 
     @Test
+    fun twoWritesAtOnceKeepTheRecord() {
+        SessionJournal.onLaunch(files, launchAt, bootAt)
+        val run = File(files, "support/${SessionJournal.RUN}")
+        var lost = 0
+        repeat(3000) {
+            val other = Thread { SessionJournal.writeNow() }
+            other.start()
+            SessionJournal.writeNow()
+            other.join()
+            if (!run.exists()) lost++
+        }
+        assertEquals("rounds that left no run.txt", 0, lost)
+    }
+
+    @Test
     fun aNoteReachesTheStorageSoon() {
         SessionJournal.onLaunch(files, launchAt, bootAt)
         SupportNotes.add("key: https://example.com/… failed: SSLHandshakeException")
