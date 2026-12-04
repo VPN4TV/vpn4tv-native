@@ -183,7 +183,7 @@ object PlayBilling {
             eventFlow.tryEmit(Event.Failed("Google Play is not available"))
             return false
         }
-        val params = BillingFlowParams.newBuilder()
+        val builder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
                 listOf(
                     BillingFlowParams.ProductDetailsParams.newBuilder()
@@ -191,13 +191,38 @@ object PlayBilling {
                 ),
             )
             .setObfuscatedAccountId(accountId())
-            .build()
-        val result = client.launchBillingFlow(activity, params)
+        // A subscription this Google account already has is replaced, not bought a second time: without the old
+        // purchase Play answers «No podemos cambiar tu plan de suscripción» (owner's Pixel 10, 2026-12-04, choosing
+        // another term over his weekly test subscription). The time left is credited to the new term; the head
+        // keeps the same key for the purchase that replaces (linkedPurchaseToken).
+        activeToken()?.let { old ->
+            builder.setSubscriptionUpdateParams(
+                BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                    .setOldPurchaseToken(old)
+                    .setSubscriptionReplacementMode(
+                        BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION,
+                    )
+                    .build(),
+            )
+        }
+        val result = client.launchBillingFlow(activity, builder.build())
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             eventFlow.tryEmit(Event.Failed(describe(result)))
             return false
         }
         return true
+    }
+
+    /** The purchase token of this account's subscription that is in force, or null. */
+    suspend fun activeToken(): String? {
+        if (!ready()) return null
+        val result = client.queryPurchasesAsync(
+            QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
+        )
+        if (result.billingResult.responseCode != BillingClient.BillingResponseCode.OK) return null
+        return result.purchasesList.firstOrNull { p ->
+            PRODUCT_ID in p.products && p.purchaseState == Purchase.PurchaseState.PURCHASED
+        }?.purchaseToken
     }
 
     /** A purchase Play reported: to the head, then its key into the app (on the IO scope it is launched in). */

@@ -752,4 +752,5 @@
     <string name="play_manage">مدیریت اشتراک در Google Play</string>
     <string name="link_add_key">خرید یا افزودن کلید ←</string>
     <string name="title_buy_or_add_key">خرید یا افزودن کلید</string>
+    <string name="play_change_plan_hint">شما اشتراک دارید. طرحی که انتخاب کنید جایگزین آن می‌شود و زمان باقی‌مانده حساب می‌شود.</string>
 </resources>

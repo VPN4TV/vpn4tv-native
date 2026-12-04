@@ -746,4 +746,5 @@
     <string name="play_manage">在 Google Play 中管理订阅</string>
     <string name="link_add_key">购买或添加密钥 →</string>
     <string name="title_buy_or_add_key">购买或添加密钥</string>
+    <string name="play_change_plan_hint">你已有订阅。所选方案将替换当前方案，剩余时间会折算。</string>
 </resources>

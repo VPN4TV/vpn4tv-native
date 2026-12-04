@@ -55,7 +55,7 @@ android {
         // checks our HTTPS (the own-infra connections by IP with a pinned SNI);
         // and a run on an Android 17 device (memory limiter, BAL, ECH).
         targetSdk = 36
-        versionCode = 58001
+        versionCode = 58002
         versionName = "5.8.0"
         base.archivesName.set("VPN4TV-Native-${versionName}")
 

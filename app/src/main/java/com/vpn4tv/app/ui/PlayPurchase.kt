@@ -53,10 +53,12 @@ fun PlayPurchaseSection(onKeyAdded: () -> Unit, modifier: Modifier = Modifier) {
     var failure by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var subscribed by remember { mutableStateOf(false) }
     val pendingText = stringResource(R.string.play_pending)
 
     LaunchedEffect(Unit) {
         PlayBilling.plans().fold({ plans = it }, { failure = it.message ?: it.javaClass.simpleName })
+        subscribed = PlayBilling.activeToken() != null
         // A purchase made earlier on this Google account (another device, a reinstall) comes back by itself.
         PlayBilling.restore(force = true, announce = true)
     }
@@ -75,6 +77,8 @@ fun PlayPurchaseSection(onKeyAdded: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(stringResource(R.string.play_buy_title), title = true)
+        // A subscription in force: a term chosen here replaces it (PlayBilling.buy), said before Play's sheet opens.
+        if (subscribed) Label(stringResource(R.string.play_change_plan_hint), muted = true)
         val list = plans
         when {
             failure != null -> Label(stringResource(R.string.play_unavailable, failure.orEmpty()), muted = true)
