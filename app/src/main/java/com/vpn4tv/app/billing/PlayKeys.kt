@@ -88,10 +88,12 @@ object PlayKeys {
      * The key into the app, once: a key whose link the app already has is not added again (a restore at each
      * launch sends the same purchases). Returns the key's name.
      */
-    suspend fun addKey(context: Context, key: Outcome.Key): Result<String> {
+    suspend fun addKey(context: Context, key: Outcome.Key): Result<String> = withContext(Dispatchers.IO) {
+        // Off the main thread whoever calls: the keys' database refuses the main thread (5.8.0 (58000) on a
+        // Pixel 10, 2026-12-04: the add-key screen's restore ran this from its LaunchedEffect and the app fell).
         val existing = ProfileManager.list().firstOrNull { it.typed.remoteURL == key.url }
-        if (existing != null) return Result.success(existing.name)
-        return ProfileImporter.importFromText(context, key.url)
+        if (existing != null) return@withContext Result.success(existing.name)
+        ProfileImporter.importFromText(context, key.url)
     }
 
     /** A purchase not taken yet (pending payment, the head not reached): asked again after 30 s, 2 and 10 min. */

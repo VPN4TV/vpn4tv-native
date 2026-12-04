@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -199,7 +200,7 @@ object PlayBilling {
         return true
     }
 
-    /** A purchase Play reported: to the head, then its key into the app. */
+    /** A purchase Play reported: to the head, then its key into the app (on the IO scope it is launched in). */
     private suspend fun take(purchase: Purchase) {
         val productId = purchase.products.firstOrNull() ?: PRODUCT_ID
         when (val outcome = PlayKeys.redeem(purchase.purchaseToken, productId)) {
@@ -227,7 +228,9 @@ object PlayBilling {
      * [force]): a new device or a reinstall gets its key back, a renewed one its new term. The key of the latest
      * term is added if the app does not have it.
      */
-    suspend fun restore(force: Boolean = false, announce: Boolean = false) = restoring.withLock {
+    suspend fun restore(force: Boolean = false, announce: Boolean = false) = withContext(Dispatchers.IO) { restoreOnIo(force, announce) }
+
+    private suspend fun restoreOnIo(force: Boolean, announce: Boolean) = restoring.withLock {
         if (!buysInPlay(country())) return@withLock
         val now = System.currentTimeMillis()
         if (!force && now - Settings.playRestoredAt < 6 * 3600_000L) return@withLock
