@@ -281,7 +281,8 @@ fun AddKeyContent(
     // QR encoding + ICU charset init can block main thread >5s on slow
     // TV SoCs (Xiaomi MiTV ANR, vc50307). Generate off-thread, in the screen's
     // own pixels (see QrImage).
-    val qrSize = if (Device.isTv) 200.dp else 180.dp
+    // TV beside the Play terms (5.8.0): a smaller QR, so both columns fit a 540 dp high screen.
+    val qrSize = if (Device.isTv) (if (inPlay) 160.dp else 200.dp) else 180.dp
     val qrPixels = with(LocalDensity.current) { qrSize.roundToPx() }
     val qrBitmap by produceState<Bitmap?>(initialValue = null, botStart, qrPixels) {
         value = withContext(Dispatchers.Default) {
@@ -298,53 +299,79 @@ fun AddKeyContent(
         verticalArrangement = verticalArrangement,
     ) {
         Spacer(Modifier.height(16.dp))
-        if (inPlay && !isDone) {
+        val playHere = inPlay && !isDone
+        val purchase: @Composable (Modifier) -> Unit = { m ->
             PlayPurchaseSection(onKeyAdded = {
                 isDone = true
                 status = "done"
                 scope.launch { delay(1000); onProfileAdded() }
-            })
+            }, modifier = m)
+        }
+        if (playHere && !Device.isTv) {
+            purchase(Modifier)
             Spacer(Modifier.height(24.dp))
         }
         if (Device.isTv) {
             // TV: the code is typed in Telegram on a phone, or the QR is
-            // scanned with it — side by side. One focus stop: TalkBack on
+            // scanned with it. One focus stop: TalkBack on
             // a TV reads only what has the focus, so the whole block is
             // said at once, the code digit by digit (Google's TV TalkBack
             // check: a code to enter on another device can be followed
             // character by character); the frame marks the code.
-            var codeFocused by remember { mutableStateOf(false) }
-            val sendCode = stringResource(R.string.add_send_code)
-            val scanQr = stringResource(R.string.add_scan_qr)
-            val enterOnWeb = stringResource(R.string.add_enter_on_web)
-            val spoken = "$sendCode $BOT_NAME: ${spokenCode(formattedCode)}. " +
-                "${scanQr.replaceFirstChar { it.uppercase() }}, $enterOnWeb"
-            Row(
-                modifier = Modifier.fillMaxWidth()
+            // [stacked]: the QR above the code, in a column beside the Play terms.
+            val tvCode: @Composable (Boolean, Modifier) -> Unit = { stacked, m ->
+                var codeFocused by remember { mutableStateOf(false) }
+                val sendCode = stringResource(R.string.add_send_code)
+                val scanQr = stringResource(R.string.add_scan_qr)
+                val enterOnWeb = stringResource(R.string.add_enter_on_web)
+                val spoken = "$sendCode $BOT_NAME: ${spokenCode(formattedCode)}. " +
+                    "${scanQr.replaceFirstChar { it.uppercase() }}, $enterOnWeb"
+                val block = m
                     .then(if (codeFocus != null) Modifier.focusRequester(codeFocus) else Modifier)
                     .onFocusChanged {
                         codeFocused = it.hasFocus
                         if (it.hasFocus) onCodeFocused()
                     }
                     .focusable()
-                    .clearAndSetSemantics { contentDescription = spoken },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                qrBitmap?.let { bmp ->
-                    QrImage(bmp, qrSize, stringResource(R.string.qr_bot_link))
-                }
-                Spacer(Modifier.width(48.dp))
+                    .clearAndSetSemantics { contentDescription = spoken }
                 val type = TvMaterialTheme.typography
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TvText(sendCode, style = type.titleMedium, color = colors.onBackground)
+                val texts: @Composable () -> Unit = {
+                    TvText(sendCode, style = type.titleMedium, color = colors.onBackground, textAlign = TextAlign.Center)
                     TvText(BOT_NAME, style = type.titleLarge, fontWeight = FontWeight.Bold, color = colors.primary)
                     Spacer(Modifier.height(16.dp))
                     CodeCard(formattedCode, 40.sp, Modifier.tvFocusMark(codeFocused, CodeCardShape, 1.05f))
                     Spacer(Modifier.height(12.dp))
-                    TvText(scanQr, style = type.bodyMedium, color = colors.onSurfaceVariant)
-                    TvText(enterOnWeb, style = type.bodyMedium, color = colors.onSurfaceVariant)
+                    TvText(scanQr, style = type.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                    TvText(enterOnWeb, style = type.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
+                if (stacked) {
+                    Column(block, horizontalAlignment = Alignment.CenterHorizontally) {
+                        qrBitmap?.let { bmp -> QrImage(bmp, qrSize, stringResource(R.string.qr_bot_link)) }
+                        Spacer(Modifier.height(16.dp))
+                        texts()
+                    }
+                } else {
+                    Row(block, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        qrBitmap?.let { bmp -> QrImage(bmp, qrSize, stringResource(R.string.qr_bot_link)) }
+                        Spacer(Modifier.width(48.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) { texts() }
+                    }
+                }
+            }
+            if (playHere) {
+                // Beside each other: one under the other they are taller than the screen, and the code below
+                // the terms was cut off (owner on the Mi Box, 2026-12-07: «оно на экран не убирается»).
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    purchase(Modifier.weight(1f))
+                    // The wider column: the code in large digits is about 425 dp.
+                    tvCode(true, Modifier.weight(1.15f))
+                }
+            } else {
+                tvCode(false, Modifier.fillMaxWidth())
             }
         } else {
             // Phone: the bot opens right here; a QR on this very screen
