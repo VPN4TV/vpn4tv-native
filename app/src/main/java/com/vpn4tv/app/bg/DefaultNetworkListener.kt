@@ -189,17 +189,13 @@ object DefaultNetworkListener {
         // change notifications on those devices.
         try {
             when (Build.VERSION.SDK_INT) {
-                in 31..Int.MAX_VALUE ->
-                    @TargetApi(31)
-                    {
-                        Application.connectivity.registerBestMatchingNetworkCallback(
-                            request,
-                            Callback,
-                            mainHandler,
-                        )
-                    }
-
-                in 28 until 31 ->
+                // REQUEST, not LISTEN, on Android 12+ too since 5.8.0 (58006). A TV
+                // (SDMC DV8235, MTS firmware, Android 12) took its cable down within
+                // a second of the tun coming up, while nothing asked for the cable
+                // network but the system (report TWLDPG); the old v2rayNG-based app
+                // held such a request, plus the network as the tunnel's base
+                // (VPNService.applyBase), and worked there over the cable.
+                in 28..Int.MAX_VALUE ->
                     @TargetApi(28)
                     { // we want REQUEST here instead of LISTEN
                         Application.connectivity.requestNetwork(request, Callback, mainHandler)

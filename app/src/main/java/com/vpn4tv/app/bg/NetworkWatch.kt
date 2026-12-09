@@ -75,6 +75,7 @@ object NetworkWatch {
     private var lastRoutes: String? = null
     private var lastRoutesAt = 0L
     private var lastGiven: String? = null
+    private var lastBase: String? = null
     private var lastTroubleAt = 0L
 
     private val networksPending = AtomicBoolean(false)
@@ -102,6 +103,7 @@ object NetworkWatch {
             lastRoutes = null
             lastRoutesAt = 0
             lastGiven = null
+            lastBase = null
             lastTroubleAt = 0
             given = null
             safely("the state before the start") { before() }
@@ -172,6 +174,22 @@ object NetworkWatch {
             run("the protect line") {
                 write("protect: Android would not take a socket of the core out of the VPN ($count so far)", true)
             }
+        }
+    }
+
+    /**
+     * The tunnel's base was just named to Android ([VPNService.baseChanged]):
+     * [network], null for none; [accepted]: what setUnderlyingNetworks said.
+     * One line when it differs from the last; to the Logs screen when Android
+     * refused it.
+     */
+    fun base(network: Network?, accepted: Boolean) = run("the base line") {
+        val what = network?.let { NetworkReport.facts(it)?.let(NetworkReport::describe) ?: "a network Android no longer knows" }
+            ?: "none named, the tunnel follows Android's default"
+        val line = "tunnel base: $what" + if (accepted) "" else "; Android refused it"
+        if (line != lastBase) {
+            lastBase = line
+            write(line, !accepted, toJournal = !accepted)
         }
     }
 

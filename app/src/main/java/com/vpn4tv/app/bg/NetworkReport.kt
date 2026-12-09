@@ -226,12 +226,17 @@ object NetworkReport {
                 val up = runCatching { iface.isUp }.getOrNull()
                 val kinds = iface.interfaceAddresses.mapNotNull { it?.address }.map(::addressKind)
                 // Old Androids list the kernel's idle tunnel devices too (tunl0, sit0…): down and without an address.
-                if (up == false && kinds.isEmpty()) null else describeInterface(iface.name, iface.index, up, kinds)
+                // A cable or Wi-Fi interface stays in the line even so: «eth0 (2) down» is how a TV that took its
+                // cable down under the VPN shows (report TWLDPG had the cable gone without a word).
+                if (up == false && kinds.isEmpty() && !physical(iface.name)) null else describeInterface(iface.name, iface.index, up, kinds)
             }
         "interfaces: " + if (all.isEmpty()) "none" else all.joinToString("; ")
     } catch (e: Exception) {
         "interfaces: not read (${e.javaClass.simpleName})"
     }
+
+    /** A cable or Wi-Fi interface by its name (eth0, wlan0, …), not a tunnel or a modem's. */
+    internal fun physical(name: String?): Boolean = name != null && (name.startsWith("eth") || name.startsWith("wlan"))
 
     internal fun describeInterface(name: String?, index: Int, up: Boolean?, kinds: List<String>): String = buildString {
         append(name?.takeIf { it.isNotEmpty() } ?: "?")

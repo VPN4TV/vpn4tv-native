@@ -139,6 +139,13 @@ class NetworkReportTest {
         )
         assertEquals("eth0 (3) down: no address", NetworkReport.describeInterface("eth0", 3, false, emptyList()))
         assertEquals("ppp0: v4 public", NetworkReport.describeInterface("ppp0", -1, null, listOf("v4 public")))
+
+        // A down cable or Wi-Fi interface stays in the line, the kernel's idle tunnel devices do not.
+        assertTrue(NetworkReport.physical("eth0"))
+        assertTrue(NetworkReport.physical("wlan0"))
+        assertFalse(NetworkReport.physical("tunl0"))
+        assertFalse(NetworkReport.physical("sit0"))
+        assertFalse(NetworkReport.physical(null))
     }
 
     @Test

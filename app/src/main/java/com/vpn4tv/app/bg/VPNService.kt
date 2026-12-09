@@ -2,6 +2,8 @@ package com.vpn4tv.app.bg
 
 import android.content.Intent
 import android.content.pm.PackageManager.NameNotFoundException
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
@@ -9,6 +11,7 @@ import android.os.IBinder
 import android.util.Log
 import io.nekohasekai.libbox.Notification
 import io.nekohasekai.libbox.TunOptions
+import com.vpn4tv.app.Application
 import com.vpn4tv.app.database.Settings
 import com.vpn4tv.app.ktx.toIpPrefix
 import com.vpn4tv.app.ktx.toList
@@ -49,6 +52,35 @@ class VPNService :
          * For NetworkReport's route check.
          */
         fun protectSocket(socket: java.net.DatagramSocket): Boolean? = running?.get()?.protect(socket)
+
+        /** The network the core goes out by has changed: it becomes the tunnel's base. Nothing without a running VPN. */
+        fun baseChanged(network: Network?) {
+            running?.get()?.applyBase(network)
+        }
+    }
+
+    /**
+     * Names [network] to Android as the network under the tunnel
+     * (setUnderlyingNetworks), as the old v2rayNG-based app did; null: none
+     * named, the tunnel follows Android's default. Apps asking the old way
+     * which network is up (getActiveNetworkInfo) then hear of the cable or the
+     * Wi-Fi rather than of the VPN; a TV that took its cable down under our
+     * VPN (report TWLDPG) kept it under the old app. Android 9+ only: before,
+     * the default this app hears of can be its own VPN.
+     */
+    private fun applyBase(network: Network?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        // No tun yet (the network listener starts before it): Android would refuse, openTun names it.
+        if (service.fileDescriptor == null) return
+        try {
+            val chosen = network?.takeUnless {
+                Application.connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }
+            val accepted = setUnderlyingNetworks(chosen?.let { arrayOf(it) })
+            NetworkWatch.base(chosen, accepted)
+        } catch (e: Exception) {
+            Log.w(TAG, "tunnel base not set: ${e.message}")
+        }
     }
 
     private val service = BoxService(this, this)
@@ -244,6 +276,8 @@ class VPNService :
         // alive until GC.
         service.fileDescriptor?.close()
         service.fileDescriptor = pfd
+        // Each establish is a new VPN network for Android: name its base again.
+        applyBase(DefaultNetworkMonitor.defaultNetwork)
         Settings.vpnPermissionSeen = true
         BoxService.alwaysOn.postValue(alwaysOnState())
         return pfd.fd

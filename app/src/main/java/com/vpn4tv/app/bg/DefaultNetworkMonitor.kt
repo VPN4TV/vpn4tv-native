@@ -25,6 +25,7 @@ object DefaultNetworkMonitor {
         told = null
         DefaultNetworkListener.start(this) {
             defaultNetwork = it
+            VPNService.baseChanged(it)
             checkDefaultInterfaceUpdate(it)
         }
         defaultNetwork = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
