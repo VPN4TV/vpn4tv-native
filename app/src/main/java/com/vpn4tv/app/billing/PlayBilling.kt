@@ -198,14 +198,17 @@ object PlayBilling {
             .setObfuscatedAccountId(accountId())
         // A subscription this Google account already has is replaced, not bought a second time: without the old
         // purchase Play answers «No podemos cambiar tu plan de suscripción» (owner's Pixel 10, 2026-12-04, choosing
-        // another term over his weekly test subscription). The time left is credited to the new term; the head
-        // keeps the same key for the purchase that replaces (linkedPurchaseToken).
+        // another term over his weekly test subscription). The new term is paid at once and the time left of the
+        // old one is carried over to it; the head keeps the same key for the purchase that replaces
+        // (linkedPurchaseToken). Our terms are base plans of ONE subscription, and there Play takes only
+        // CHARGE_FULL_PRICE or WITHOUT_PRORATION: WITH_TIME_PRORATION (58002–58006) failed with «Se produjo un error»
+        // (owner's Mi Stick, 2026-12-09); the owner chose paying at once.
         activeToken()?.let { old ->
             builder.setSubscriptionUpdateParams(
                 BillingFlowParams.SubscriptionUpdateParams.newBuilder()
                     .setOldPurchaseToken(old)
                     .setSubscriptionReplacementMode(
-                        BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION,
+                        BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_FULL_PRICE,
                     )
                     .build(),
             )
