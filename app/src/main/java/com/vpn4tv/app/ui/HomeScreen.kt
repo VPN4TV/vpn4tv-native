@@ -603,12 +603,33 @@ private fun ErrorLine(m: HomeModel, size: TextUnit) {
         .semantics { liveRegion = LiveRegionMode.Polite }
     val detail = error.detail
     val detailLabel = stringResource(if (detailShown) R.string.action_hide_details else R.string.action_details)
+    // Who else on this device can be a VPN, when Android gave the VPN to someone else: the customer of report
+    // G6M9L4 (2026-12-10) was sure there was no other VPN. Read here and shown here only, never sent anywhere.
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val otherVpns by produceState(emptyList<String>(), error) {
+        value = if (error.reason == ServiceError.Reason.Revoked || error.reason == ServiceError.Reason.NoVpnPermission) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    com.vpn4tv.app.utils.OtherVpnApps.names(com.vpn4tv.app.utils.OtherVpnApps.list(appContext))
+                }.getOrDefault(emptyList())
+            }
+        } else {
+            emptyList()
+        }
+    }
+    val otherVpnsText = if (otherVpns.isEmpty()) null else stringResource(R.string.other_vpn_apps, otherVpns.joinToString(", "))
     if (Device.isTv) {
         val type = TvMaterialTheme.typography
         TvText(
             stringResource(error.reason.message), style = type.bodySmall,
             color = LocalStateColors.current.danger, textAlign = TextAlign.Center, modifier = reasonModifier,
         )
+        if (otherVpnsText != null) {
+            TvText(
+                otherVpnsText, style = type.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+        }
         if (detail.isNullOrBlank()) return
         TvTextButton(onClick = { detailShown = !detailShown }) { TvText(detailLabel, style = type.bodySmall) }
         if (detailShown) {
@@ -626,6 +647,15 @@ private fun ErrorLine(m: HomeModel, size: TextUnit) {
         textAlign = TextAlign.Center,
         modifier = reasonModifier,
     )
+    if (otherVpnsText != null) {
+        Text(
+            otherVpnsText,
+            fontSize = size * 0.9f,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 4.dp).then(lineWidth),
+        )
+    }
     if (detail.isNullOrBlank()) return
     TextButton(onClick = { detailShown = !detailShown }) {
         Text(detailLabel, fontSize = size)
