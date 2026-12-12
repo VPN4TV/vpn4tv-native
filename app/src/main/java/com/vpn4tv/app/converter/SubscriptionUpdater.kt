@@ -39,18 +39,39 @@ object SubscriptionUpdater {
         val userInfo: SubscriptionUserInfo?,
         /** What our server says about "Russia direct" for this profile changed. */
         val routingChanged: Boolean = false,
+        /** The subscription lists the servers the tunnel runs in another order: the files were left as they are. */
+        val reordered: Boolean = false,
     ) {
         val changed: Boolean get() = configChanged || bridgesChanged || routingChanged
     }
 
-    /** Fetch, regenerate the config and its bridge sidecars, update the profile. */
-    suspend fun update(context: Context, profile: Profile): Outcome {
-        val sub = HwidService.fetchSubscription(context, profile.typed.remoteURL)
-        val proxies = ProxyParser.parseSubscription(sub.body)
-        if (proxies.isEmpty()) throw EmptyKeyException()
-        val result = ConfigGenerator.generateFull(proxies)
+    /** What [store] did with the files of a refreshed subscription. */
+    internal class Stored(val configChanged: Boolean, val bridgesChanged: Boolean, val reordered: Boolean)
 
-        val path = profile.typed.path
+    /**
+     * Generate the files of the subscription [body] and put them at [path].
+     *
+     * A subscription that lists the same servers in another order is not a change for a tunnel that runs: our
+     * server ranks the keys of long subscriptions every few hours, the files follow the order of the keys (the
+     * lists of the groups, the port of each bridge), and a reload for it drops every connection (2026-12-12).
+     * So while [running] says the profile's tunnel is up or starting, such a refresh leaves the files alone:
+     * the tunnel keeps the order it has, and the new one comes with the next refresh that finds the tunnel
+     * down or brings a real change. The order alone is told apart by the record next to the config: the mark
+     * of the files the last refresh wrote, so that files anything else rewrote since are never taken for it,
+     * and the mark of the servers in them ([ConfigGenerator.serversMark]).
+     */
+    internal fun store(
+        body: String,
+        path: String,
+        portBase: Int = com.vpn4tv.app.xray.XrayBridge.SOCKS_PORT_BASE,
+        running: () -> Boolean,
+    ): Stored {
+        val proxies = ProxyParser.parseSubscription(body)
+        if (proxies.isEmpty()) throw EmptyKeyException()
+        val result = ConfigGenerator.generateFull(proxies, portBase)
+        // Generating changed the proxies above, hence the second parse.
+        val servers = ConfigGenerator.serversMark(ProxyParser.parseSubscription(body), portBase)
+
         fun current(file: String): String? = File(file).takeIf { it.exists() }?.readText()
         val configChanged = current(path) != result.singboxJson
         val bridgesChanged =
@@ -59,8 +80,38 @@ object SubscriptionUpdater {
                 current(ConfigGenerator.wgSidecarPath(path)) != result.wgJson ||
                 current(ConfigGenerator.olcrtcSidecarPath(path)) != result.olcrtcJson ||
                 current(ConfigGenerator.ttSidecarPath(path)) != result.ttJson
-        if (configChanged || bridgesChanged) {
-            ConfigGenerator.writeAll(path, result)
+        val kept = File(ConfigGenerator.serversRecordPath(path)).takeIf { it.exists() }?.readText()
+        if (!configChanged && !bridgesChanged) {
+            // Files from before this record existed, or written by something else: the next refresh knows them.
+            val now = recordOf(ConfigGenerator.mark(result), servers)
+            if (kept != now) File(ConfigGenerator.serversRecordPath(path)).writeText(now)
+            return Stored(configChanged = false, bridgesChanged = false, reordered = false)
+        }
+        val orderOnly = kept != null && kept == ConfigGenerator.filesMark(path)?.let { recordOf(it, servers) }
+        if (orderOnly && running()) {
+            return Stored(configChanged = false, bridgesChanged = false, reordered = true)
+        }
+        ConfigGenerator.writeAll(path, result)
+        File(ConfigGenerator.serversRecordPath(path)).writeText(recordOf(ConfigGenerator.mark(result), servers))
+        return Stored(configChanged, bridgesChanged, reordered = false)
+    }
+
+    private fun recordOf(files: String, servers: String): String = "$files\n$servers\n"
+
+    /** The profile's tunnel is up or on its way up: it runs, or is about to read, the files of the profile. */
+    private fun runs(profile: Profile): Boolean {
+        if (profile.id != Settings.selectedProfile) return false
+        val status = BoxService.globalStatus.value
+        return status == Status.Starting || status == Status.Started
+    }
+
+    /** Fetch, regenerate the config and its bridge sidecars, update the profile. */
+    suspend fun update(context: Context, profile: Profile): Outcome {
+        val sub = HwidService.fetchSubscription(context, profile.typed.remoteURL)
+        val stored = store(sub.body, profile.typed.path) { runs(profile) }
+        if (stored.reordered) {
+            Log.i(TAG, "${profile.name}: the same servers in another order, the running tunnel keeps its own")
+            com.vpn4tv.app.utils.SupportNotes.add("key refresh: the same servers in another order, tunnel kept")
         }
 
         profile.typed.lastUpdated = java.util.Date()
@@ -73,7 +124,7 @@ object SubscriptionUpdater {
         ProfileManager.update(profile)
         HwidService.saveUserInfo(context, profile.id, sub.userInfo)
         val routingChanged = HwidService.saveRuDirect(context, profile.id, sub.ruDirectOff, sub.ruVpnExtra)
-        return Outcome(configChanged, bridgesChanged, sub.userInfo, routingChanged)
+        return Outcome(stored.configChanged, stored.bridgesChanged, sub.userInfo, routingChanged, stored.reordered)
     }
 
     /**

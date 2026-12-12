@@ -191,6 +191,51 @@ object ConfigGenerator {
     /** Sidecar TrustTunnel config path for a given sing-box config file. */
     fun ttSidecarPath(singboxConfigPath: String): String = "$singboxConfigPath.tt.json"
 
+    /** Next to a profile's config: what the last refresh wrote there and which servers those were ([SubscriptionUpdater]). */
+    fun serversRecordPath(singboxConfigPath: String): String = "$singboxConfigPath.servers"
+
+    /**
+     * One mark for a set of servers, whatever order the subscription lists them in: the mark of the files generated
+     * from the same servers put in an order of their own. Two subscriptions with the same mark differ in order
+     * only; anything else that reaches the files (a server's settings, a setting of the app, a generator of another
+     * version) changes the mark too. Generating changes the proxies it is given: pass a list parsed for this call.
+     */
+    fun serversMark(
+        proxies: List<ProxyConfig>,
+        portBase: Int = com.vpn4tv.app.xray.XrayBridge.SOCKS_PORT_BASE,
+    ): String = mark(generateFull(proxies.map { orderKey(it) to it }.sortedBy { it.first }.map { it.second }, portBase))
+
+    /** Everything a subscription says about one server, before [generateFull] touches it. */
+    private fun orderKey(proxy: ProxyConfig): String = listOf(
+        proxy.type, proxy.tag, proxy.server, proxy.serverPort, proxy.outbound, proxy.xrayOutbound, proxy.outlineUrl,
+        proxy.outlineDynamicUrl, proxy.awgIni, proxy.olcrtcUrl, proxy.ttUrl,
+    ).joinToString("\u0001") { it?.toString() ?: "\u0002" }
+
+    /** The mark of generated files: the same for a [Result] and for the files it was written to ([filesMark]). */
+    fun mark(result: Result): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        for (part in listOf(
+            result.singboxJson, result.xrayJson, result.outlineJson, result.wgJson, result.olcrtcJson, result.ttJson,
+        )) {
+            val bytes = part?.toByteArray(Charsets.UTF_8)
+            digest.update("${bytes?.size ?: -1}:".toByteArray(Charsets.UTF_8))
+            bytes?.let(digest::update)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** [mark] of the files at [configPath] as they are now; null without a config there. */
+    fun filesMark(configPath: String): String? = synchronized(fileLock) {
+        fun read(path: String): String? = File(path).takeIf { it.exists() }?.readText()
+        val singbox = read(configPath) ?: return@synchronized null
+        mark(
+            Result(
+                singbox, read(xraySidecarPath(configPath)), read(outlineSidecarPath(configPath)),
+                read(wgSidecarPath(configPath)), read(olcrtcSidecarPath(configPath)), read(ttSidecarPath(configPath)),
+            ),
+        )
+    }
+
     /**
      * Convenience helper: writes [singboxJson] to [configPath], plus every
      * sidecar next to it, deleting any stale sidecars when the new result

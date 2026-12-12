@@ -89,6 +89,9 @@ fun ProfilesScreen(
         scope.launch(Dispatchers.IO) {
             ProfileManager.delete(profile)
             runCatching { File(profile.typed.path).delete() }
+            runCatching {
+                File(com.vpn4tv.app.converter.ConfigGenerator.serversRecordPath(profile.typed.path)).delete()
+            }
             if (selectedId == profile.id) Settings.selectedProfile = -1
             withContext(Dispatchers.Main) { reload() }
         }
