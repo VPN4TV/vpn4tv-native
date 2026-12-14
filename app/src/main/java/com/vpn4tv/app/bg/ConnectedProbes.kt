@@ -36,9 +36,14 @@ import org.json.JSONObject
  * just before it has ended and cannot erase the answer; connections of one
  * server within that time are one probe.
  *
- * What this does not change: the first request of the user's own after such
- * idle minutes through a TrustTunnel server still waits those 7 s and fails
- * once. That needs a keepalive in the client itself.
+ * Since 5.8.1 the client's library keeps its connection in use (HTTP/2: TCP
+ * keepalive, a probe after 45 s of silence; HTTP/3: a health check when the
+ * session has been idle for 30 s, since both ends dropped a session silent
+ * for 74 s and the client did not notice; see checkTrustTunnelAar). So an
+ * idle session no longer dies on the way, and the first request after idle
+ * minutes no longer waits those 7 s and fails. The probe here stays for what
+ * is left: a start, a connection that did die (the network changed, the
+ * endpoint closed it), a reconnect of any other cause.
  */
 internal class ConnectedProbes(
     private val schedule: (delayMs: Long, action: () -> Unit) -> Unit,

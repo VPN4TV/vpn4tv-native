@@ -55,8 +55,8 @@ android {
         // checks our HTTPS (the own-infra connections by IP with a pinned SNI);
         // and a run on an Android 17 device (memory limiter, BAL, ECH).
         targetSdk = 36
-        versionCode = 58010
-        versionName = "5.8.0"
+        versionCode = 58100
+        versionName = "5.8.1"
         base.archivesName.set("VPN4TV-Native-${versionName}")
 
         // libbox.aar ships only armeabi-v7a + arm64-v8a; x86 variants would
@@ -275,17 +275,22 @@ baselineProfile {
 // in git and the Java part of both builds is the same. The same build has the library's
 // pings protect their sockets through our VpnService: the app stays inside its own VPN, and
 // an older library hands an unprotected ping socket on as the endpoint connection, which
-// then goes into the tunnel and drops (TrustTunnel never connects in VPN mode). So the
-// build stops on an AAR without either.
+// then goes into the tunnel and drops (TrustTunnel never connects in VPN mode). And since
+// 5.8.1 the library keeps the connection to the server in use: TCP keepalive on HTTP/2,
+// where a NAT on the way dropped an idle connection within minutes, and a health check on
+// an idle HTTP/3 session, which both ends dropped after 74 s of silence. Without them the
+// next request waits 7 s and fails. So the build stops on an AAR without any of these.
 val checkTrustTunnelAar by tasks.registering {
-    description = "Fails unless libs/trusttunnel-client.aar has the own-client UDP relay and protected pings."
+    description = "Fails unless libs/trusttunnel-client.aar has the own-client UDP relay, protected pings and keepalive."
     val aar = layout.projectDirectory.file("libs/trusttunnel-client.aar")
     inputs.file(aar)
     doLast {
-        // Log lines of the relay and of the ping protection, in every ABI.
+        // Log lines of the relay, of the ping protection and of the keepalive, in every ABI.
         val markers = mapOf(
             "UDP association bound to" to "the old UDP relay, open to every app on the device",
             "Ping socket not protected by the application's VPN" to "pings that bypass the app's VpnService",
+            "Failed to turn keepalive on" to "no keepalive on the HTTP/2 connection to the server",
+            "checking the session to keep it in use" to "an HTTP/3 session that dies after a minute of silence",
         )
         val wanted = setOf("arm64-v8a", "armeabi-v7a")
         val found = mutableSetOf<String>()
@@ -297,7 +302,7 @@ val checkTrustTunnelAar by tasks.registering {
                 for ((marker, problem) in markers) {
                     if (!so.contains(marker)) throw GradleException(
                         "libs/trusttunnel-client.aar ($abi) has $problem: " +
-                            "rebuild it from the TrustTunnel library's vpn4tv-udp branch")
+                            "rebuild it from the TrustTunnel library's vpn4tv branch")
                 }
                 found += abi
             }
