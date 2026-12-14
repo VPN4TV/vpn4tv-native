@@ -57,10 +57,13 @@ object TrustTunnelBridge {
     /**
      * Start one client per endpoint in [configJson]. [protect] is called for
      * every upstream socket the library opens; return false and the library
-     * treats the socket as unusable.
+     * treats the socket as unusable. [onConnected] gets an endpoint's port
+     * each time its client has connected, the first time and after a lost
+     * connection: until then the listener refuses requests. Called on the
+     * library's thread, so it must return at once.
      */
     @Synchronized
-    fun start(configJson: String, protect: (Int) -> Boolean) {
+    fun start(configJson: String, protect: (Int) -> Boolean, onConnected: (port: Int) -> Unit = {}) {
         if (!isSupported) throw IllegalStateException("TrustTunnel needs Android 7.0 or newer")
         if (running) {
             Log.w(TAG, "start() called while already running — stopping first")
@@ -81,7 +84,9 @@ object TrustTunnelBridge {
                     override fun verifyCertificate(certificate: ByteArray?, rawChain: List<ByteArray?>?): Boolean =
                         verificator.verifyCertificate(certificate, rawChain)
                     override fun onStateChanged(state: Int) {
-                        Log.i(TAG, "endpoint $i: ${VpnState.getByCode(state)}")
+                        val now = VpnState.getByCode(state)
+                        Log.i(TAG, "endpoint $i: $now")
+                        if (now == VpnState.CONNECTED) onConnected(port)
                     }
                     // One line per tunnelled connection — debug only, or it
                     // drowns everything else in logcat.

@@ -78,6 +78,16 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         // How long a start waits for the one-time upgrade of the saved configs.
         private const val CONFIG_UPGRADE_WAIT_MS = 10_000L
 
+        // Runs ConnectedProbes' requests; its thread ends when it has been idle for a while.
+        private val probeTimer by lazy {
+            java.util.concurrent.ScheduledThreadPoolExecutor(1) { task ->
+                Thread(task, "connected-probes").apply { isDaemon = true }
+            }.apply {
+                setKeepAliveTime(30, java.util.concurrent.TimeUnit.SECONDS)
+                allowCoreThreadTimeOut(true)
+            }
+        }
+
         // Outline keys that did not come before a start are fetched again after
         // it: once when "auto" has tested its servers, once more a little later.
         private val OUTLINE_AGAIN_PAUSES_MS = listOf(5_000L, 15_000L)
@@ -1431,6 +1441,20 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      */
     @Volatile private var bridgeSession = 0
 
+    /**
+     * The core's tags of the TrustTunnel servers by the port of their bridge
+     * endpoint, of the profile the bridges were last brought in line with.
+     */
+    @Volatile private var ttTags: Map<Int, String> = emptyMap()
+
+    /** A TrustTunnel server is probed again as soon as its client has connected. */
+    private val connectedProbes = ConnectedProbes(
+        schedule = { delayMs, action ->
+            probeTimer.schedule(action, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        },
+        probe = ::askDelayProbe,
+    )
+
     private fun bridgeSidecars(profilePath: String) = listOf(
         "xray" to File(com.vpn4tv.app.converter.ConfigGenerator.xraySidecarPath(profilePath)),
         "outline" to File(com.vpn4tv.app.converter.ConfigGenerator.outlineSidecarPath(profilePath)),
@@ -1449,6 +1473,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      * result is "kind: message", for the alert.
      */
     private fun syncBridges(profilePath: String): String? = synchronized(bridgeLock) {
+        // Of the profile now given, whether or not its TrustTunnel bridge is restarted below.
+        ttTags = ttOutboundTags(profilePath)
         for ((kind, file) in bridgeSidecars(profilePath)) {
             val text = if (file.exists()) file.readText() else null
             if (text == runningBridgeSidecars[kind]) continue
@@ -1507,12 +1533,48 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             // Upstream sockets go through VpnService.protect; in proxy mode
             // there is no VPN and nothing to protect against.
             val vpn = service as? android.net.VpnService
-            com.vpn4tv.app.trusttunnel.TrustTunnelBridge.start(BridgeAuth.applyToEndpoints(text)) { fd ->
-                vpn?.protect(fd) ?: true
-            }
+            connectedProbes.reset()
+            com.vpn4tv.app.trusttunnel.TrustTunnelBridge.start(
+                BridgeAuth.applyToEndpoints(text),
+                protect = { fd -> vpn?.protect(fd) ?: true },
+                // The core may have asked this server before its client was
+                // connected, and was refused: see ConnectedProbes.
+                onConnected = { port -> ttTags[port]?.let(connectedProbes::connected) },
+            )
             text
         }
         else -> throw IllegalArgumentException("unknown bridge $kind")
+    }
+
+    private fun ttOutboundTags(profilePath: String): Map<Int, String> = try {
+        if (File(com.vpn4tv.app.converter.ConfigGenerator.ttSidecarPath(profilePath)).exists()) {
+            ConnectedProbes.tagsByPort(File(profilePath).readText(), com.vpn4tv.app.trusttunnel.TrustTunnelBridge.SOCKS_HOST)
+        } else {
+            emptyMap()
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "TrustTunnel servers of the profile not read: ${e.message}")
+        emptyMap()
+    }
+
+    /**
+     * Asks the core to probe the server [tag] alone, as the Servers screen
+     * does for a group. False, or an exception, when the core did not take
+     * the request: it has not started yet or is reloading.
+     */
+    private fun askDelayProbe(tag: String): Boolean {
+        if (closing || !::commandServer.isInitialized) return false
+        val client = io.nekohasekai.libbox.Libbox.newStandaloneCommandClient()
+        try {
+            client.urlTest(tag)
+        } finally {
+            try {
+                client.disconnect()
+            } catch (_: Exception) {
+            }
+        }
+        Log.i(TAG, "TrustTunnel: a server's client has connected, the core probes its delay again")
+        return true
     }
 
     /**
@@ -1657,7 +1719,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             "outline" -> com.vpn4tv.app.outline.OutlineBridge.stop()
             "wireproxy" -> com.vpn4tv.app.wireproxy.WgBridge.stop()
             "olcrtc" -> com.vpn4tv.app.olcrtc.OlcrtcBridge.stop()
-            "trusttunnel" -> com.vpn4tv.app.trusttunnel.TrustTunnelBridge.stop()
+            "trusttunnel" -> {
+                connectedProbes.reset()
+                com.vpn4tv.app.trusttunnel.TrustTunnelBridge.stop()
+            }
         }
     }
 
@@ -1668,6 +1733,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         com.vpn4tv.app.outline.OutlineBridge.stop()
         com.vpn4tv.app.wireproxy.WgBridge.stop()
         com.vpn4tv.app.olcrtc.OlcrtcBridge.stop()
+        connectedProbes.reset()
         com.vpn4tv.app.trusttunnel.TrustTunnelBridge.stop()
         runningBridgeSidecars.clear()
         bridgeSession++
