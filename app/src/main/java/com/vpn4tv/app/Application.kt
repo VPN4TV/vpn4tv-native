@@ -80,6 +80,12 @@ class Application : Application() {
         } catch (e: Throwable) {
             Log.e("Application", "RestoredData.resetDeviceSettings failed: ${e.message}", e)
         }
+        try {
+            // «Download the key now»: the key server's generation, asked for while the process lives.
+            com.vpn4tv.app.bg.GenerationPoller.start(this)
+        } catch (e: Throwable) {
+            Log.e("Application", "GenerationPoller.start failed: ${e.message}", e)
+        }
 
         // First launch of a new version code: bring the saved configs on disk
         // to the current generator's shape (5.4.0: bridge UDP and DNS stay in

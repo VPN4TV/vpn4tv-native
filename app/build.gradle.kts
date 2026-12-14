@@ -55,8 +55,8 @@ android {
         // checks our HTTPS (the own-infra connections by IP with a pinned SNI);
         // and a run on an Android 17 device (memory limiter, BAL, ECH).
         targetSdk = 36
-        versionCode = 58100
-        versionName = "5.8.1"
+        versionCode = 58200
+        versionName = "5.8.2"
         base.archivesName.set("VPN4TV-Native-${versionName}")
 
         // libbox.aar ships only armeabi-v7a + arm64-v8a; x86 variants would
@@ -291,6 +291,7 @@ val checkTrustTunnelAar by tasks.registering {
             "Ping socket not protected by the application's VPN" to "pings that bypass the app's VpnService",
             "Failed to turn keepalive on" to "no keepalive on the HTTP/2 connection to the server",
             "checking the session to keep it in use" to "an HTTP/3 session that dies after a minute of silence",
+            "so that the endpoint keeps it" to "an HTTP/2 session the server closes after ten idle minutes",
         )
         val wanted = setOf("arm64-v8a", "armeabi-v7a")
         val found = mutableSetOf<String>()
@@ -316,7 +317,10 @@ val checkTrustTunnelAar by tasks.registering {
 // the dns field of the Outline and AmneziaWG bridges without a word (their servers' names then
 // go to the tunnel's own DNS, a loop in bridge-only profiles), keeps UDP ASSOCIATE on and has
 // no cap on UDP sessions. And since 5.4.3 the core leaves out an Outline endpoint without a key:
-// an older one makes it a direct dialer past the VPN (the app drops such endpoints too).
+// an older one makes it a direct dialer past the VPN (the app drops such endpoints too). And since
+// 5.8.2 the core checks the picked server for carrying data (32 KB through it) and leaves one that
+// answers the delay probe and carries nothing: a path that froze after a connection's first 10 KB
+// kept the app «connected» with nothing loading.
 val checkLibboxAar by tasks.registering {
     description = "Fails unless libs/libbox.aar is a core with the bridges' own DNS resolver and the Outline key guard."
     val aar = layout.projectDirectory.file("libs/libbox.aar")
@@ -326,6 +330,7 @@ val checkLibboxAar by tasks.registering {
         val markers = mapOf(
             "is not a usable server" to "without the bridges' DNS resolver",
             "no key, left out" to "without the guard against an Outline endpoint with no key",
+            "answers the delay probe and carries no data" to "without the data check of the picked server",
         )
         val wanted = setOf("arm64-v8a", "armeabi-v7a")
         val found = mutableSetOf<String>()

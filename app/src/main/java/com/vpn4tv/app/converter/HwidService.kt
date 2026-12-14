@@ -32,6 +32,8 @@ data class SubscriptionResponse(
     val ruDirectOff: Boolean = false,
     /** `x-vpn4tv-ru-vpn` from our server: more names kept on the VPN under "Russia direct". */
     val ruVpnExtra: List<String> = emptyList(),
+    /** `x-vpn4tv-gen` from our server: the generation this key was made for (bg/GenerationWatch). */
+    val generation: Long? = null,
 )
 
 data class SubscriptionUserInfo(
@@ -117,8 +119,20 @@ object HwidService {
         context: Context,
         url: String,
         onProgress: ((RetryProgress) -> Unit)? = null,
+        /**
+         * Ask each server past the VPN first, when there is a VPN to go past: the download the key
+         * server itself called for (bg/GenerationWatch), most likely because the servers of the key
+         * in use are gone, and the tunnel with them.
+         */
+        pastVpnFirst: Boolean = false,
     ): SubscriptionResponse {
         val endpoints = endpointsWithMirror(url)
+        if (pastVpnFirst) {
+            for ((index, endpoint) in endpoints.withIndex()) {
+                val quick = index == 0 && endpoints.size > 1
+                pastTheVpn(context, endpoint, if (quick) PRIMARY_TIMEOUT_MS else TIMEOUT_MS, quick)?.let { return it }
+            }
+        }
         // Through a VPN with a way past it, a name the tunnel's DNS does not find goes past it at once
         // ([pastTheVpn] has the DoH chain and our anchor too): the chain through the same tunnel took
         // a minute and a half to fail on a tunnel that carried nothing (emulator, 2026-12-02).
@@ -292,6 +306,8 @@ object HwidService {
             userInfo = parseUserInfo(conn.getHeaderField("subscription-userinfo")),
             ruDirectOff = conn.getHeaderField("x-vpn4tv-ru-direct")?.trim() == "0",
             ruVpnExtra = parseNameList(conn.getHeaderField("x-vpn4tv-ru-vpn")),
+            generation = conn.getHeaderField("x-vpn4tv-gen")?.trim()
+                ?.takeIf { it.isNotEmpty() && it.length <= 18 && it.all { c -> c in '0'..'9' } }?.toLong(),
         )
     }
 
@@ -854,6 +870,52 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
             prefs.edit().putBoolean("rd$profileId", off).putString("rv$profileId", extraText).apply()
         }
         return changed
+    }
+
+    /**
+     * Keep the generation the key's last download carried (bg/GenerationWatch); none (a key of
+     * another service, or our server with the signal off) forgets it, and the key takes no part.
+     */
+    fun saveGeneration(context: Context, profileId: Long, generation: Long?) {
+        val edit = context.getSharedPreferences(SUB_INFO_PREFS, Context.MODE_PRIVATE).edit()
+        if (generation == null) edit.remove("g$profileId") else edit.putLong("g$profileId", generation)
+        edit.apply()
+    }
+
+    fun loadGeneration(context: Context, profileId: Long): Long? {
+        val prefs = context.getSharedPreferences(SUB_INFO_PREFS, Context.MODE_PRIVATE)
+        return if (prefs.contains("g$profileId")) prefs.getLong("g$profileId", 0) else null
+    }
+
+    private const val GENERATION_TIMEOUT_MS = 5_000
+
+    /**
+     * Ask our key server, then its mirror, for the generation: past the VPN when there is one to
+     * go past, with a short wait. Null on any failure: the next poll asks again.
+     */
+    internal fun fetchGeneration(): com.vpn4tv.app.bg.GenerationWatch.Answer? {
+        for (endpoint in listOf("https://api.vpn4tv.com/gen", "https://bell.a4e.ar/gen")) {
+            try {
+                val conn = openConnectionWithDnsFallback(endpoint, pastVpnNetwork())
+                conn.connectTimeout = GENERATION_TIMEOUT_MS
+                conn.readTimeout = GENERATION_TIMEOUT_MS
+                conn.setRequestProperty("User-Agent", "VPN4TV-Native/${BuildConfig.VERSION_NAME}")
+                try {
+                    if (conn.responseCode != 200) continue
+                    val text = conn.inputStream.use { input ->
+                        val buf = ByteArray(256)
+                        val n = input.read(buf)
+                        if (n <= 0) "" else String(buf, 0, n, Charsets.UTF_8)
+                    }
+                    com.vpn4tv.app.bg.GenerationWatch.parse(text)?.let { return it }
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (_: Exception) {
+                // Passed over: the mirror is asked next, and the next poll asks both again.
+            }
+        }
+        return null
     }
 
     /** Our server turned "Russia direct" off for this profile. */

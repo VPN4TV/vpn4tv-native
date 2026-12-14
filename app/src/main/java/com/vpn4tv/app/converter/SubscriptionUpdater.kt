@@ -106,8 +106,8 @@ object SubscriptionUpdater {
     }
 
     /** Fetch, regenerate the config and its bridge sidecars, update the profile. */
-    suspend fun update(context: Context, profile: Profile): Outcome {
-        val sub = HwidService.fetchSubscription(context, profile.typed.remoteURL)
+    suspend fun update(context: Context, profile: Profile, pastVpnFirst: Boolean = false): Outcome {
+        val sub = HwidService.fetchSubscription(context, profile.typed.remoteURL, pastVpnFirst = pastVpnFirst)
         val stored = store(sub.body, profile.typed.path) { runs(profile) }
         if (stored.reordered) {
             Log.i(TAG, "${profile.name}: the same servers in another order, the running tunnel keeps its own")
@@ -123,6 +123,7 @@ object SubscriptionUpdater {
         }
         ProfileManager.update(profile)
         HwidService.saveUserInfo(context, profile.id, sub.userInfo)
+        HwidService.saveGeneration(context, profile.id, sub.generation)
         val routingChanged = HwidService.saveRuDirect(context, profile.id, sub.ruDirectOff, sub.ruVpnExtra)
         return Outcome(stored.configChanged, stored.bridgesChanged, sub.userInfo, routingChanged, stored.reordered)
     }
