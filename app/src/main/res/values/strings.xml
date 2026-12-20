@@ -720,6 +720,12 @@
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_routing">Routing</string>
     <string name="settings_group_own_key">Your own key</string>
+    <string name="settings_group_google_play" translatable="false">Google Play</string>
+    <string name="setting_rate_app">Rate the app</string>
+    <string name="rate_offer_title">Rate VPN4TV</string>
+    <string name="rate_offer_text">A rating on Google Play helps others find the app. Its page in Google Play will open.</string>
+    <string name="action_rate">Rate</string>
+    <string name="action_never_ask">Don\'t ask again</string>
     <string name="setting_bypass_lan_proxy">In proxy mode the local network skips the VPN anyway</string>
     <string name="setting_all_through_vpn_on">All traffic goes through the VPN</string>
     <string name="setting_all_through_vpn_off">Russian sites, banks and Gosuslugi go direct</string>

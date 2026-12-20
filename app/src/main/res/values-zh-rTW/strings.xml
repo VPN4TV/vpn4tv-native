@@ -711,6 +711,11 @@
     <string name="settings_group_connection">連線</string>
     <string name="settings_group_routing">路由</string>
     <string name="settings_group_own_key">自己的金鑰</string>
+    <string name="setting_rate_app">為應用程式評分</string>
+    <string name="rate_offer_title">為 VPN4TV 評分</string>
+    <string name="rate_offer_text">在 Google Play 上的評分可以幫助其他人找到這款應用程式。將開啟它在 Google Play 中的頁面。</string>
+    <string name="action_rate">評分</string>
+    <string name="action_never_ask">不再詢問</string>
     <string name="setting_bypass_lan_proxy">在代理模式下，區域網路本來就不經過 VPN</string>
     <string name="setting_all_through_vpn_on">所有流量都經過 VPN</string>
     <string name="setting_all_through_vpn_off">俄羅斯網站、銀行和 Gosuslugi 直連</string>

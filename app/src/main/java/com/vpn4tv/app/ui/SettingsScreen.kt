@@ -87,6 +87,8 @@ fun SettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val allowNotifications = rememberNotificationPermissionRequest { notificationsOn = notificationsAllowed(context) }
+    // "Rate the app": only where Google Play can take the rating (ReviewPrompt).
+    val canRate = remember { ReviewPrompt.canRateInStore(context) }
     // TV: Back lands on the row that opened the screen (the TV navigation
     // guide), as on Home: per-app proxy (0) or the import over the network (1).
     // Asked again for a few seconds: a request during the enter transition is dropped.
@@ -281,6 +283,18 @@ fun SettingsScreen(
                 SettingsLink(
                     title = stringResource(R.string.title_about), subtitle = null, onClick = onAbout,
                     selected = selected == Routes.ABOUT,
+                )
+            }
+
+            // The app's page in Google Play, for a rating given on this very
+            // device. A TV has no other row to stand with: a group of its own.
+            if (canRate) {
+                if (Device.isTv) SettingsHeader(stringResource(R.string.settings_group_google_play))
+                SettingsLink(
+                    title = stringResource(R.string.setting_rate_app),
+                    subtitle = if (Device.isTv) null else stringResource(R.string.settings_group_google_play),
+                    onClick = { ReviewPrompt.rate(context) },
+                    external = true,
                 )
             }
         }

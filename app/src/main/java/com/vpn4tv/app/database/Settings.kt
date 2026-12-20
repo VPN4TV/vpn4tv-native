@@ -180,8 +180,14 @@ object Settings {
     var usageCleanDays by dataStore.int(SettingsKey.USAGE_CLEAN_DAYS) { 0 }
     var usageLastCleanDay by dataStore.long(SettingsKey.USAGE_LAST_CLEAN_DAY) { -1L }
 
-    /** When the Play rating was last asked for (ms), 0 never. */
+    /** When Google Play's rating card was last asked for (ms), 0 never; "Rate" in the app counts too. */
     var reviewAskedAt by dataStore.long(SettingsKey.REVIEW_ASKED_AT) { 0L }
+
+    /** When the app's own request for a rating was shown, or "Rate" in Settings pressed (ms), 0 never: it shows once. */
+    var ratePanelAt by dataStore.long(SettingsKey.RATE_PANEL_AT) { 0L }
+
+    /** "Don't ask again" on that request: neither it nor Google Play's card is asked for again. */
+    var rateNever by dataStore.boolean(SettingsKey.RATE_NEVER) { false }
 
     /** Android 13+ asked once whether to add the Quick Settings tile. */
     var tileOffered by dataStore.boolean(SettingsKey.TILE_OFFERED) { false }

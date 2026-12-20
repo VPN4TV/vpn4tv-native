@@ -34,6 +34,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.vpn4tv.app.R
 import com.vpn4tv.app.bg.BoxService
 import com.vpn4tv.app.bg.ServiceNotification
+import com.vpn4tv.app.bg.UsageMilestones
 import com.vpn4tv.app.database.Settings as AppSettings
 
 /**
@@ -45,8 +46,8 @@ import com.vpn4tv.app.database.Settings as AppSettings
  * them back.
  *
  * At most one question per connect, the earliest due first, the rest wait
- * for a later connect: notifications, then the Quick Settings tile, the
- * Google Play rating, the widget (QuickOffers, ReviewPrompt). Only while the
+ * for a later connect: notifications, then the Quick Settings tile, a
+ * rating in Google Play, the widget (QuickOffers, ReviewPrompt). Only while the
  * app's window has the focus: not for a connect from the Quick Settings tile
  * with the app open under the shade, nor over a dialog.
  */
@@ -79,7 +80,9 @@ fun ConnectFeedback() {
                                 askNotifications = true
                             }
                             QuickOffers.tileDue() -> QuickOffers.requestTile(activity)
-                            ReviewPrompt.due(context) -> ReviewPrompt.launch(activity)
+                            // Not at a second connect the same day (somebody
+                            // fixing a stuck VPN): RatingOnOpen asks later.
+                            UsageMilestones.firstConnectOfDay && ReviewPrompt.ask(activity) -> {}
                             QuickOffers.widgetDue(context) -> {
                                 AppSettings.widgetOffered = true
                                 AppMessages.post(AppMessage.WidgetOffer)
@@ -113,8 +116,9 @@ fun ConnectFeedback() {
 }
 
 /**
- * TV, while the app is on screen: Google Play's rating card after a connect,
- * when due (ReviewPrompt; Google TV only, the TVs the API supports).
+ * TV, while the app is on screen: a rating in Google Play asked for after
+ * the day's first connect, when due (ReviewPrompt); not at a second connect
+ * the same day, which is often somebody fixing a stuck VPN.
  */
 @Composable
 fun TvConnectFeedback() {
@@ -124,15 +128,42 @@ fun TvConnectFeedback() {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             BoxService.startOutcomes.collect { outcome ->
                 val activity = context.findActivity()
-                if (outcome == BoxService.StartOutcome.Connected && activity != null &&
-                    activity.hasWindowFocus() && ReviewPrompt.due(context)
+                if (outcome == BoxService.StartOutcome.Connected && activity != null && activity.hasWindowFocus() &&
+                    UsageMilestones.firstConnectOfDay
                 ) {
-                    ReviewPrompt.launch(activity)
+                    ReviewPrompt.ask(activity)
                 }
             }
         }
     }
 }
+
+/**
+ * Phone and TV, on Home: a rating in Google Play asked for, when due, when
+ * the app is opened with the VPN at work, not only at a connect: a TV that
+ * connects by itself has no connect with the app on screen at all. [working]:
+ * the VPN is on and this session has carried data, so somebody who opened
+ * the app because nothing loads is not asked. A moment after the screen is
+ * up, and not over a dialog.
+ */
+@Composable
+fun RatingOnOpen(working: Boolean) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, working) {
+        if (!working) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            kotlinx.coroutines.delay(RATING_ON_OPEN_DELAY_MS)
+            val activity = context.findActivity()
+            if (activity != null && activity.hasWindowFocus()) ReviewPrompt.ask(activity)
+        }
+    }
+}
+
+private const val RATING_ON_OPEN_DELAY_MS = 1500L
+
+/** A session that has brought this much has shown the VPN at work (RatingOnOpen). */
+const val RATING_SESSION_BYTES = 20L * 1024 * 1024
 
 /** Android 13+, the permission not given yet, and the question not asked before. */
 private fun shouldOfferNotifications(context: Context): Boolean =

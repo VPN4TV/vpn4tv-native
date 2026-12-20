@@ -708,6 +708,11 @@
     <string name="settings_group_connection">连接</string>
     <string name="settings_group_routing">路由</string>
     <string name="settings_group_own_key">自己的密钥</string>
+    <string name="setting_rate_app">为应用评分</string>
+    <string name="rate_offer_title">为 VPN4TV 评分</string>
+    <string name="rate_offer_text">在 Google Play 上的评分可以帮助其他人找到这款应用。将打开它在 Google Play 中的页面。</string>
+    <string name="action_rate">评分</string>
+    <string name="action_never_ask">不再询问</string>
     <string name="setting_bypass_lan_proxy">在代理模式下，局域网本来就不经过 VPN</string>
     <string name="setting_all_through_vpn_on">所有流量都经过 VPN</string>
     <string name="setting_all_through_vpn_off">俄罗斯网站、银行和 Gosuslugi 直连</string>

@@ -712,6 +712,11 @@
     <string name="settings_group_connection">اتصال</string>
     <string name="settings_group_routing">مسیریابی</string>
     <string name="settings_group_own_key">کلید خودتان</string>
+    <string name="setting_rate_app">امتیاز دادن به برنامه</string>
+    <string name="rate_offer_title">به VPN4TV امتیاز دهید</string>
+    <string name="rate_offer_text">امتیاز در Google Play به دیگران کمک می‌کند برنامه را پیدا کنند. صفحهٔ برنامه در Google Play باز می‌شود.</string>
+    <string name="action_rate">امتیاز دادن</string>
+    <string name="action_never_ask">دیگر نپرسید</string>
     <string name="setting_bypass_lan_proxy">در حالت پروکسی، شبکهٔ محلی به‌هرحال از VPN عبور نمی‌کند</string>
     <string name="setting_all_through_vpn_on">همهٔ ترافیک از طریق VPN می‌رود</string>
     <string name="setting_all_through_vpn_off">سایت‌های روسی، بانک‌ها و Gosuslugi مستقیم می‌روند</string>

@@ -712,6 +712,11 @@
     <string name="settings_group_connection">Подключение</string>
     <string name="settings_group_routing">Маршрутизация</string>
     <string name="settings_group_own_key">Свой ключ</string>
+    <string name="setting_rate_app">Оценить приложение</string>
+    <string name="rate_offer_title">Оцените VPN4TV</string>
+    <string name="rate_offer_text">Оценка в Google Play помогает другим найти приложение. Откроется его страница в Google Play.</string>
+    <string name="action_rate">Оценить</string>
+    <string name="action_never_ask">Больше не спрашивать</string>
     <string name="setting_bypass_lan_proxy">В режиме прокси локальная сеть и так идёт мимо VPN</string>
     <string name="setting_all_through_vpn_on">Весь трафик идёт через VPN</string>
     <string name="setting_all_through_vpn_off">Российские сайты, банки и Госуслуги — напрямую</string>

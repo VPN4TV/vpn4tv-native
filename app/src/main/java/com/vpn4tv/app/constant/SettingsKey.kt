@@ -21,6 +21,8 @@ object SettingsKey {
     const val USAGE_CLEAN_DAYS = "usage_clean_days"
     const val USAGE_LAST_CLEAN_DAY = "usage_last_clean_day"
     const val REVIEW_ASKED_AT = "review_asked_at"
+    const val RATE_PANEL_AT = "rate_panel_at"
+    const val RATE_NEVER = "rate_never"
     const val TILE_OFFERED = "tile_offered"
     const val TILE_ADDED = "tile_added"
     const val WIDGET_OFFERED = "widget_offered"

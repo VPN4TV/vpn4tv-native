@@ -2,6 +2,7 @@ package com.vpn4tv.app.ui
 
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -57,6 +59,9 @@ enum class AppMessage(@StringRes val text: Int, @StringRes val action: Int? = nu
 
     /** The same with the restart on, which the guard kept from bringing the VPN back: the setting alone, one button. */
     TclGuardNotice(R.string.vpn_ended_tcl_restart_on_text, R.string.ok),
+
+    /** Once: the app's own request for a rating in Google Play, a dialog on the phone and the TV (ReviewPrompt). */
+    RateOffer(R.string.rate_offer_text, R.string.action_rate),
 }
 
 /** The offers after Android ended the VPN: a dialog on the phone too (owner 2026-11-17: «модалкой»). */
@@ -91,10 +96,15 @@ fun PhoneMessages(
     val settings by rememberUpdatedState(onOpenSettings)
     val add by rememberUpdatedState(onAddKey)
     var dialog by remember { mutableStateOf<AppMessage?>(null) }
+    var rateOffer by remember { mutableStateOf(false) }
     LaunchedEffect(snackbar) {
         AppMessages.flow.collect { message ->
             if (message.isVpnEndedOffer) {
                 dialog = message
+                return@collect
+            }
+            if (message == AppMessage.RateOffer) {
+                rateOffer = true
                 return@collect
             }
             // One at a time, in order: the host queues them.
@@ -131,6 +141,26 @@ fun PhoneMessages(
             },
         )
     }
+    if (rateOffer) {
+        AlertDialog(
+            onDismissRequest = { rateOffer = false },
+            title = { Text(stringResource(R.string.rate_offer_title)) },
+            text = { Text(stringResource(R.string.rate_offer_text)) },
+            // Three do not fit one line in Russian, and the dialog's own row
+            // wraps them two and one: one under another, as on the TV.
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { rateOffer = false; ReviewPrompt.rate(context) }) {
+                        Text(stringResource(R.string.action_rate))
+                    }
+                    TextButton(onClick = { rateOffer = false }) { Text(stringResource(R.string.action_not_now)) }
+                    TextButton(onClick = { rateOffer = false; ReviewPrompt.never() }) {
+                        Text(stringResource(R.string.action_never_ask))
+                    }
+                }
+            },
+        )
+    }
 }
 
 /**
@@ -147,7 +177,7 @@ fun TvMessages(onRetryConnect: () -> Unit, onProxyMode: () -> Unit) {
         AppMessages.flow.collect { message ->
             when (message) {
                 AppMessage.VpnDenied, AppMessage.NoVpnDialog, AppMessage.RestartOffer,
-                AppMessage.TclGuardOffer, AppMessage.TclGuardNotice -> dialog = message
+                AppMessage.TclGuardOffer, AppMessage.TclGuardNotice, AppMessage.RateOffer -> dialog = message
                 else -> Toast.makeText(
                     context, message.text, if (message.long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
                 ).show()
@@ -180,6 +210,17 @@ fun TvMessages(onRetryConnect: () -> Unit, onProxyMode: () -> Unit) {
                 onDismiss = { dialog = null },
             )
         }
+        // BACK is "Not now".
+        AppMessage.RateOffer -> TvAlert(
+            title = R.string.rate_offer_title,
+            text = R.string.rate_offer_text,
+            confirm = R.string.action_rate,
+            dismiss = R.string.action_not_now,
+            third = R.string.action_never_ask,
+            onConfirm = { dialog = null; ReviewPrompt.rate(context) },
+            onDismiss = { dialog = null },
+            onThird = { dialog = null; ReviewPrompt.never() },
+        )
         else -> {}
     }
 }
@@ -193,6 +234,9 @@ private fun TvAlert(
     onDismiss: () -> Unit,
     /** Null: the confirm button alone (BACK still closes the dialog). */
     @StringRes dismiss: Int? = R.string.cancel,
+    /** A third way out, before the other two: "Don't ask again". */
+    @StringRes third: Int? = null,
+    onThird: () -> Unit = {},
 ) {
     val confirmFocus = remember { FocusRequester() }
     // The fix in focus from the start; a request made while the dialog's
@@ -208,6 +252,23 @@ private fun TvAlert(
         title = stringResource(title),
         text = { androidx.tv.material3.Text(stringResource(text)) },
     ) {
+        if (third != null) {
+            // Three do not fit one line in Russian: one under another, the fix first.
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                TvTextButton(onClick = onConfirm, modifier = Modifier.focusRequester(confirmFocus)) {
+                    androidx.tv.material3.Text(stringResource(confirm))
+                }
+                if (dismiss != null) {
+                    TvTextButton(onClick = onDismiss) {
+                        androidx.tv.material3.Text(stringResource(dismiss))
+                    }
+                }
+                TvTextButton(onClick = onThird) {
+                    androidx.tv.material3.Text(stringResource(third))
+                }
+            }
+            return@TvDialog
+        }
         if (dismiss != null) {
             TvTextButton(onClick = onDismiss) {
                 androidx.tv.material3.Text(stringResource(dismiss))

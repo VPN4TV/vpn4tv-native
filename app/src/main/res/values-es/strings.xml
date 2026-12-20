@@ -619,6 +619,11 @@
     <string name="settings_group_connection">Conexión</string>
     <string name="settings_group_routing">Enrutamiento</string>
     <string name="settings_group_own_key">Tu propia clave</string>
+    <string name="setting_rate_app">Valorar la aplicación</string>
+    <string name="rate_offer_title">Valora VPN4TV</string>
+    <string name="rate_offer_text">Una valoración en Google Play ayuda a otras personas a encontrar la aplicación. Se abrirá su página en Google Play.</string>
+    <string name="action_rate">Valorar</string>
+    <string name="action_never_ask">No volver a preguntar</string>
     <string name="setting_bypass_lan_proxy">En modo proxy, la red local ya no pasa por la VPN</string>
     <string name="setting_all_through_vpn_on">Todo el tráfico pasa por la VPN</string>
     <string name="setting_all_through_vpn_off">Los sitios rusos, los bancos y Gosuslugi van directo</string>
