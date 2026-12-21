@@ -37,7 +37,8 @@ import kotlin.coroutines.resume
  *
  * Who buys here: the account's Play country (BillingConfig) outside Russia and India. Russia has no Play payments
  * and India was approved with Tribute («Индию одобрили с трибьютом, не трогаем»), so both keep the bot. A device
- * without Play (Fire TV, Huawei) or a Play that does not answer keeps the bot too.
+ * without Play (Fire TV, Huawei) or a Play that does not answer keeps the bot too. So does a country where Play
+ * sells nothing: Iran, Cuba, Sudan, China ([botMark]).
  *
  * One subscription, [PRODUCT_ID], with a base plan per term (p1w, p1m, p6m, p1y) and a 3-day free trial offer that
  * Play shows only to whom it applies. The purchase goes to the head ([PlayKeys]), which checks it with Google,
@@ -50,8 +51,36 @@ object PlayBilling {
     private val BOT_COUNTRIES = setOf("RU", "IN")
     private val PLAN_ORDER = listOf("p1w", "p1m", "p6m", "p1y")
 
+    /**
+     * Play countries where Google Play sells nothing (Google's table of supported locations: free apps yes,
+     * purchases no), so its rule to pay through Play does not hold there: the key is bought through the bot,
+     * as in Russia (the owner on Iran, 2026-12-21, through the head: «делаем как в рф - через бота»; Cuba, Sudan
+     * and China added the same day on his «да»; the table's "Rest of the world" is not decided). Decided by
+     * the country Play names, never by a billing error: Play refuses the same way where it does sell (an old
+     * Play Store, purchases switched off by an administrator), and those must not be led past Play.
+     */
+    private val NO_PURCHASE_COUNTRIES = setOf("IR", "CU", "SD", "CN")
+
+    /**
+     * How the bot is told where this device buys, in its link and in the poll: "gp" in Play (the bot offers to
+     * set up and keeps its prices back), "nb" where Play sells nothing (the bot's usual way, with its prices),
+     * "" for Russia, India and a Play that has not answered yet (the bot as before). The bot chooses its
+     * language itself.
+     */
+    fun botMark(country: String): String = when (country.uppercase()) {
+        "", in BOT_COUNTRIES -> ""
+        in NO_PURCHASE_COUNTRIES -> "nb"
+        else -> "gp"
+    }
+
     /** Whether this Play country buys the key in Play (empty: Play has not answered yet, the bot as before). */
-    fun buysInPlay(country: String): Boolean = country.isNotEmpty() && country.uppercase() !in BOT_COUNTRIES
+    fun buysInPlay(country: String): Boolean = botMark(country) == "gp"
+
+    /** The bot link's start value for the device's [id]: the mark in front of it, gp_ or nb_, or the id alone. */
+    fun botStart(country: String, id: String): String = botMark(country).let { if (it.isEmpty()) id else "${it}_$id" }
+
+    /** What the poll adds for the bot's answer to a code typed by hand: &src=gp, &src=nb or nothing. */
+    fun pollSource(country: String): String = botMark(country).let { if (it.isEmpty()) "" else "&src=$it" }
 
     /** The country Play gave last time ("" if never): known at once, before Play answers again. */
     fun knownCountry(): String = Settings.playCountry

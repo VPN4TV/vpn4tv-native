@@ -128,10 +128,11 @@ fun AddKeyContent(
     }
     // Google Play country (5.8.0): outside Russia and India the key is bought in Play, and the bot opens with
     // the mark gp_ in front of the device's id (the bot then offers to set up, purchase only behind «Не хочу
-    // разбираться», owner 2026-12-03). The country kept from the last time is used until Play answers again.
+    // разбираться», owner 2026-12-03). Where Play sells nothing (Iran) the mark is nb_ and the bot sells as in
+    // Russia (5.8.3). The country kept from the last time is used until Play answers again.
     val playCountry by produceState(PlayBilling.knownCountry()) { value = PlayBilling.country() }
     val inPlay = PlayBilling.buysInPlay(playCountry)
-    val botStart = if (inPlay) "gp_$uuid" else uuid
+    val botStart = PlayBilling.botStart(playCountry, uuid)
 
     // The Telegram name the bot sent is kept as well; the rest starts afresh
     // (an import cut off by the recreation is redone from the server's copy).
@@ -553,8 +554,9 @@ private suspend fun pollServer(id: String): PollOutcome {
         // gives it again to this id's next poll (an answer can be lost on the
         // way, as on a frozen iPhone app, 2026-11-08); safe with importStarted.
         // src=gp: this device buys in Play, so the bot shows its setup-first answer to the 10 digits typed by
-        // hand as well (the head keeps the mark for a day).
-        val src = if (PlayBilling.buysInPlay(PlayBilling.knownCountry())) "&src=gp" else ""
+        // hand as well (the head keeps the mark for a day); src=nb: Play sells nothing in its country, the bot
+        // answers with its prices.
+        val src = PlayBilling.pollSource(PlayBilling.knownCountry())
         val primaryUrl = "https://api.vpn4tv.com/poll?uuid=$id&redeliver=1$src"
         val endpoints = com.vpn4tv.app.converter.HwidService.endpointsWithMirror(primaryUrl)
         var reachedAny = false

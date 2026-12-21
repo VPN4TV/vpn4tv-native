@@ -19,6 +19,32 @@ class PlayBillingTest {
     }
 
     @Test
+    fun whereTheKeyIsBoughtIsToldToTheBot() {
+        val id = "0a1b"
+        // In Play: the bot offers to set up and keeps its prices back.
+        assertEquals("gp_0a1b", PlayBilling.botStart("DE", id))
+        assertEquals("&src=gp", PlayBilling.pollSource("DE"))
+        // Play sells nothing in Iran: the bot, with its prices, and no purchase in Play offered.
+        assertFalse(PlayBilling.buysInPlay("IR"))
+        assertEquals("nb_0a1b", PlayBilling.botStart("IR", id))
+        assertEquals("nb_0a1b", PlayBilling.botStart("ir", id))
+        assertEquals("&src=nb", PlayBilling.pollSource("IR"))
+        // Cuba, Sudan and China: the same.
+        for (country in listOf("CU", "SD", "CN")) {
+            assertFalse(PlayBilling.buysInPlay(country))
+            assertEquals("nb_0a1b", PlayBilling.botStart(country, id))
+            assertEquals("&src=nb", PlayBilling.pollSource(country))
+        }
+        // South Sudan (SS) is another country: it buys in Play as before.
+        assertEquals("gp_0a1b", PlayBilling.botStart("SS", id))
+        // Russia, India, and a Play that has not answered: the bot as it always was, no mark.
+        for (country in listOf("RU", "IN", "")) {
+            assertEquals(id, PlayBilling.botStart(country, id))
+            assertEquals("", PlayBilling.pollSource(country))
+        }
+    }
+
+    @Test
     fun trialDays() {
         assertEquals(3, PlayBilling.days("P3D"))
         assertEquals(7, PlayBilling.days("P1W"))
