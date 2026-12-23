@@ -291,8 +291,8 @@ object QuickConnectChannel {
 
     /**
      * The country's name in the language of the channel's other words: the
-     * device's when the app speaks it, English (the app's fallback) otherwise;
-     * on a Spanish TV the cards said "Alemania" next to "Auto (best)".
+     * device's when the app speaks it, English (the app's fallback) otherwise:
+     * a German TV would say "Deutschland" next to "Auto (best)".
      */
     private fun countryName(context: Context, country: String): String {
         val device = androidx.core.os.ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
@@ -301,7 +301,7 @@ object QuickConnectChannel {
     }
 
     /** The languages the app's strings are in (build.gradle.kts, localeFilters). */
-    private val APP_LANGUAGES = setOf("en", "ru", "fa", "zh")
+    private val APP_LANGUAGES = setOf("en", "ru", "fa", "zh", "es", "pt", "uk", "ar")
 
     private fun remember(context: Context, id: String) {
         val prefs = prefs(context)

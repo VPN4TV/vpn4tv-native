@@ -1,0 +1,328 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Ukrainian. The apostrophe inside words is ’ (U+2019), which needs no escaping. -->
+
+    <!-- Common Actions -->
+    <string name="ok">OK</string>
+    <string name="cancel">Скасувати</string>
+    <string name="search">Пошук</string>
+
+    <!-- Common States -->
+    <string name="enabled">Увімкнено</string>
+    <string name="disabled">Вимкнено</string>
+
+    <!-- Navigation Titles -->
+    <string name="title_dashboard">Головна</string>
+    <string name="title_settings">Налаштування</string>
+
+    <!-- Profiles -->
+    <string name="profile_imported">Ключ додано</string>
+    <string name="profile_name">Назва</string>
+    <string name="profile_type_local">Локальний</string>
+    <string name="profile_type_remote">Віддалений</string>
+    <string name="profile_source_create_new">Створити новий</string>
+    <string name="profile_source_import">Імпорт</string>
+    <string name="import_action">Імпортувати</string>
+
+    <!-- Log -->
+    <string name="search_logs_placeholder">Пошук у журналі…</string>
+    <string name="selected_count">Вибрано: %d</string>
+
+    <!-- Per-App Proxy -->
+    <string name="per_app_proxy_mode">Режим проксі</string>
+    <string name="per_app_proxy_mode_include">Включити</string>
+    <string name="per_app_proxy_mode_exclude">Виключити</string>
+    <string name="per_app_proxy_mode_exclude_description">Вибрані застосунки працюють поза VPN</string>
+    <string name="per_app_proxy_action_copy">Копіювати</string>
+    <string name="per_app_proxy_action_copy_package_name">Назва пакета</string>
+    <string name="per_app_proxy_action_copy_uid">UID</string>
+    <string name="per_app_proxy_sort_mode">Сортування</string>
+    <string name="per_app_proxy_sort_mode_name">За назвою</string>
+    <string name="per_app_proxy_sort_mode_package_name">За назвою пакета</string>
+    <string name="per_app_proxy_sort_mode_uid">За UID</string>
+    <string name="per_app_proxy_sort_mode_install_time">За часом установлення</string>
+    <string name="per_app_proxy_sort_mode_update_time">За часом оновлення</string>
+    <string name="per_app_proxy_sort_mode_reverse">У зворотному порядку</string>
+    <string name="per_app_proxy_filter">Фільтр</string>
+    <string name="per_app_proxy_hide_system_apps">Приховати системні застосунки</string>
+    <string name="per_app_proxy_hide_offline_apps">Приховати застосунки без доступу до мережі</string>
+    <string name="per_app_proxy_hide_disabled_apps">Приховати вимкнені застосунки</string>
+    <string name="per_app_proxy_select">Вибрати</string>
+    <string name="per_app_proxy_select_all">Вибрати все</string>
+    <string name="per_app_proxy_select_none">Зняти вибір з усіх</string>
+    <string name="per_app_proxy_backup">Резервна копія</string>
+    <string name="per_app_proxy_import">Імпортувати з буфера обміну</string>
+    <string name="per_app_proxy_export">Експортувати в буфер обміну</string>
+    <string name="per_app_proxy_scan">Сканувати</string>
+    <string name="per_app_proxy_scan_china_apps">Китайські застосунки</string>
+    <string name="content_description_app_icon">Значок застосунку</string>
+
+    <!-- Errors -->
+    <string name="error_no_vpn_dialog">На цьому пристрої немає системного вікна VPN. Підключитися можна в режимі проксі.</string>
+    <string name="error_import_too_large">Файл завеликий для імпорту — ви вибрали той файл?</string>
+    <string name="refreshing_expired_subscription">Термін дії ключа минув — оновлюємо…</string>
+    <string name="subscription_until">до %1$s</string>
+    <string name="subscription_expired">термін дії минув</string>
+    <string name="file_manager_missing">На пристрої немає стандартного засобу вибору файлів Android. Установіть його, наприклад Material Files.</string>
+
+    <!-- Scanning -->
+    <string name="profile_add_scan_use_front_camera">Фронтальна камера</string>
+    <string name="profile_add_scan_use_vendor_analyzer">Аналізатор MLKit</string>
+    <string name="profile_add_scan_enable_torch">Ліхтарик</string>
+
+    <!-- Icon Selection -->
+    <string name="close_search">Закрити пошук</string>
+
+    <!-- Content Descriptions (Accessibility) -->
+    <string name="content_description_clear_search">Очистити пошук</string>
+    <string name="content_description_resume_logs">Продовжити</string>
+    <string name="content_description_pause_logs">Призупинити</string>
+
+    <!-- Privileged Enhancement -->
+    <string name="title_logs">Журнал</string>
+    <string name="title_about">Про застосунок</string>
+    <string name="logs_empty">Підключіть VPN, щоб бачити журнал</string>
+    <string name="logs_none_at_level">Записів цього рівня поки немає</string>
+    <string name="logs_nothing_found">Нічого не знайдено</string>
+    <string name="action_clear">Очистити</string>
+    <string name="about_license">GPLv3 • На основі sing-box від SagerNet\nXray-core (MPLv2) • Outline SDK (Apache 2.0) • AmneziaWG (MIT)</string>
+    <string name="about_licenses">Ліцензії відкритого ПЗ</string>
+    <string name="about_telegram">Telegram-канал:</string>
+    <string name="about_privacy">Політика конфіденційності</string>
+    <string name="about_privacy_url">https://vpn4tv.com/privacy.html#en</string>
+    <string name="about_privacy_on_phone">Відкрийте на телефоні: відскануйте QR-код або введіть адресу</string>
+    <string name="about_privacy_qr">QR-код із посиланням на політику конфіденційності</string>
+    <string name="setting_auto_connect">Автопідключення під час завантаження</string>
+    <string name="setting_auto_connect_desc">Відновлювати VPN після ввімкнення пристрою</string>
+    <string name="setting_restart_after_kill">Перезапуск VPN після вивантаження</string>
+    <string name="setting_restart_after_kill_desc">Якщо Android вивантажить застосунок, щоб звільнити пам’ять, VPN увімкнеться знову. Три перезапуски за годину вимикають цей режим</string>
+    <string name="vpn_ended_title">VPN вимкнувся</string>
+    <string name="vpn_ended_restart_text">Android вивантажив VPN4TV, щоб звільнити пам’ять, і VPN вимкнувся. Увімкнути перезапуск VPN після вивантаження? Тоді VPN4TV сам вмикатиме VPN знову. Якщо за годину буде три перезапуски, режим вимкнеться сам.</string>
+    <string name="vpn_ended_tcl_text">Застосунок безпеки телевізора TCL закрив VPN4TV, і VPN вимкнувся. Відкрийте його (Safety Guard або TCL Guard), перейдіть у Permission Shield → Auto Launch Permission, для Auto manager виберіть Closed, а для VPN4TV — Opened; те саме зробіть у Relevance Start Permission. Потім увімкніть тут перезапуск: VPN4TV сам вмикатиме VPN знову.</string>
+    <string name="vpn_ended_tcl_restart_on_text">Застосунок безпеки телевізора TCL закрив VPN4TV, і VPN вимкнувся. Перезапуск VPN після вивантаження ввімкнено, але цей застосунок не дав йому спрацювати. Відкрийте його (Safety Guard або TCL Guard), перейдіть у Permission Shield → Auto Launch Permission, для Auto manager виберіть Closed, а для VPN4TV — Opened; те саме зробіть у Relevance Start Permission.</string>
+    <string name="action_turn_on">Увімкнути</string>
+    <string name="setting_proxy_mode">Режим проксі</string>
+    <string name="setting_proxy_mode_desc">Для пристроїв без дозволу на VPN: проксі SOCKS5 для SmartTube</string>
+    <string name="setting_bypass_lan">Обхід локальної мережі</string>
+    <string name="setting_bypass_lan_desc">Chromecast, медіасервери, принтери й роутер — повз VPN</string>
+    <string name="setting_fake_dns">Обхід DNS-блокувань</string>
+    <string name="setting_fake_dns_desc">FakeDNS: адреси сайтів визначає сервер VPN. Якщо підключення зависає, вимкніть.</string>
+    <string name="setting_all_through_vpn">Усе через VPN</string>
+    <string name="settings_torrents_note">Торенти завжди йдуть напряму, без VPN, — за правилами користування.</string>
+    <string name="setting_lan_import_desc">Додати ключ із браузера телефона через локальну мережу</string>
+    <string name="lan_import_title">Імпорт через локальну мережу</string>
+    <string name="lan_import_step1">На телефоні відкрийте в будь-якому браузері:</string>
+    <string name="lan_import_step2">Або відскануйте QR-код. Вставте туди ключ або посилання на нього.</string>
+    <string name="lan_import_no_network">Немає локальної мережі. Підключіть телевізор до Wi-Fi або Ethernet і спробуйте ще раз.</string>
+    <string name="lan_import_added">Додано: %1$s</string>
+    <string name="lan_import_done">Ключ додано — перевірте телевізор</string>
+    <string name="add_lan_fallback_hint">Telegram недоступний? Додайте ключ іншим способом:</string>
+    <string name="add_lan_fallback_button">Додати через локальну мережу</string>
+    <string name="manual_import_title">Ручний імпорт</string>
+    <string name="setting_manual_import_desc">Додати ключ, вставивши посилання</string>
+    <string name="manual_import_hint">Вставте посилання на ключ, посилання серверів (vless://, ss://, …) або конфігурацію sing-box.</string>
+    <string name="manual_import_field">Конфігурація</string>
+    <string name="proxy_mode_card_title">Проксі запущено</string>
+    <string name="proxy_mode_card_hint">У SmartTube або іншому застосунку вкажіть SOCKS5-проксі: 127.0.0.1, порт 12334</string>
+    <string name="session_traffic">Сесія</string>
+    <string name="title_per_app_proxy">Проксі за застосунками</string>
+    <string name="setting_per_app_enabled">Свій список застосунків</string>
+    <string name="setting_disabled">Вимкнено</string>
+    <string name="mode_exclude">Виключити</string>
+    <string name="mode_include">Лише вибрані</string>
+    <string name="mode_exclude_desc">Вибрані застосунки обходять VPN (решта через VPN)</string>
+    <string name="mode_include_desc">Лише вибрані застосунки використовують VPN (решта напряму)</string>
+    <string name="show_system_apps">Показати системні</string>
+
+    <!-- VPN4TV UI strings -->
+    <string name="error_install_broken">Не вдалося завантажити компонент застосунку — встановлення пошкоджено. Перевстановіть із Google Play.</string>
+    <string name="install_broken_banner">⚠ Застосунок установився некоректно (бракує компонента). Перевстановіть його з Google Play.</string>
+    <string name="install_broken_button">Перевстановити з Google Play</string>
+    <string name="status_loading">Завантаження…</string>
+    <string name="status_connected">Підключено</string>
+    <string name="status_connecting">Підключення…</string>
+    <string name="status_disconnecting">Відключення…</string>
+    <string name="status_disconnected">Відключено</string>
+    <string name="action_connect">Підключити</string>
+    <string name="action_disconnect">Відключити</string>
+    <string name="label_server">Сервер:</string>
+    <string name="nav_servers">Сервери</string>
+    <string name="nav_profiles">Ключі</string>
+    <string name="action_update_subscription">Оновити ключ</string>
+    <string name="link_add_telegram">Додати ключ через Telegram →</string>
+    <string name="title_servers">Сервери</string>
+    <string name="servers_empty">Підключіть VPN, щоб побачити сервери</string>
+    <string name="action_test_all">Перевірити всі</string>
+    <string name="title_subscriptions">Ключі</string>
+    <string name="action_add_telegram">Додати через Telegram</string>
+    <string name="title_add_subscription">Додати ключ</string>
+    <string name="add_send_code">Надішліть цей код боту</string>
+    <string name="add_scan_qr">або відскануйте QR телефоном</string>
+    <string name="add_enter_on_web">або введіть його на api.vpn4tv.com</string>
+    <string name="open_telegram_bot">Відкрити @VPN4TV_Bot</string>
+    <string name="add_waiting">Очікування Telegram-бота…</string>
+    <string name="add_adding">Додавання ключа…</string>
+    <string name="add_success">Ключ додано!</string>
+    <string name="add_failed">Не вдалося додати ключ</string>
+    <string name="add_retry_prefix">Спроба</string>
+    <string name="add_retry_primary">основний сервер</string>
+    <string name="add_retry_mirror">резервний сервер</string>
+    <string name="error_no_subscription">Ключ не додано</string>
+    <string name="error_vpn_denied">Дозвіл на VPN не надано</string>
+    <!-- 2026-11 UI guidelines pass -->
+    <string name="action_back">Назад</string>
+    <string name="unit_bytes">Б</string>
+    <string name="unit_kb">КБ</string>
+    <string name="unit_mb">МБ</string>
+    <string name="unit_gb">ГБ</string>
+    <string name="log_filter_all">Усі</string>
+    <string name="log_filter_info">Відомості</string>
+    <string name="log_filter_warn">Попередження</string>
+    <string name="log_filter_error">Помилки</string>
+    <string name="profile_action_select">Використовувати цей ключ</string>
+    <string name="profile_action_update">Оновити</string>
+    <string name="profile_action_delete">Видалити</string>
+    <string name="profile_delete_title">Видалити ключ?</string>
+    <string name="profile_delete_text">«%1$s» буде видалено з цього пристрою.</string>
+    <string name="action_copy_code">Скопіювати код</string>
+    <string name="code_copied">Код скопійовано</string>
+    <string name="action_show_qr">Показати QR-код для іншого пристрою</string>
+    <string name="action_hide_qr">Приховати QR-код</string>
+    <string name="phone_add_hint">Надішліть цей код боту в Telegram. Ключ з’явиться тут сам.</string>
+    <string name="action_add">Додати</string>
+    <string name="action_paste_key">Вставити ключ</string>
+    <string name="unit_ms">мс</string>
+    <string name="action_share_logs">Поділитися журналом</string>
+    <string name="action_send_to_support">Надіслати в підтримку</string>
+    <string name="action_send">Надіслати</string>
+    <string name="send_to_support_text">Надсилає в підтримку VPN4TV журнал і відомості про мережу на цьому пристрої, без ключів та ID встановлення, і показує код, який треба назвати в @vpn4tv_support.</string>
+    <string name="send_to_support_sending">Надсилаємо…</string>
+    <string name="sent_to_support_title">Надіслано в підтримку</string>
+    <string name="support_code_text">Ваш код: %1$s. Назвіть його в @vpn4tv_support у Telegram.</string>
+    <string name="support_report_saved_title">Збережено, ще не надіслано</string>
+    <string name="support_report_saved_text">Зараз зв’язку з підтримкою немає. Звіт піде сам, коли зв’язок з’явиться: вимкніть VPN або зачекайте. Ваш код: %1$s. Назвіть його в @vpn4tv_support у Telegram.</string>
+    <string name="support_report_failed_title">Не вдалося надіслати</string>
+    <string name="support_report_failed_text">Перевірте підключення до інтернету та спробуйте ще раз.</string>
+    <!-- Notifications, connection errors and messages (2026-11, Google's Android guidance) -->
+    <string name="notification_channel_vpn">Стан VPN</string>
+    <string name="notification_channel_vpn_desc">Показується, поки VPN увімкнено: стан, сервер і кнопка «Відключити».</string>
+    <string name="notification_connected_server">Підключено до сервера %1$s</string>
+    <string name="notification_prompt_text">Показувати у шторці стан VPN і кнопку «Відключити»?</string>
+    <string name="action_continue">Продовжити</string>
+    <string name="action_not_now">Не зараз</string>
+    <string name="settings_notifications">Сповіщення</string>
+    <string name="setting_notifications_off">Сповіщення вимкнено</string>
+    <string name="setting_notifications_off_desc">У шторці не видно ні стану VPN, ні кнопки «Відключити».</string>
+    <string name="action_allow">Дозволити</string>
+    <string name="setting_notification_server">Поточний сервер у сповіщенні</string>
+    <string name="setting_notification_server_desc">«Підключено до сервера …» під назвою ключа</string>
+    <string name="setting_notification_system">Налаштування сповіщень</string>
+    <string name="setting_notification_system_desc">Звук, вигляд і вимкнення — у налаштуваннях Android</string>
+    <string name="setting_always_on">Постійна VPN</string>
+    <string name="setting_always_on_desc">Налаштування Android: VPN сам вмикається під час запуску пристрою, а без нього можна заборонити інтернет.</string>
+    <string name="always_on_note">Увімкнено «Постійну VPN»: VPN вмикає і вимикає Android.</string>
+    <string name="always_on_note_lockdown">Увімкнено «Постійну VPN»: VPN вмикає і вимикає Android, без нього інтернет заблоковано.</string>
+    <string name="action_vpn_settings">Налаштування VPN в Android</string>
+    <string name="error_start_failed">Не вдалося запустити VPN. Перезапустіть застосунок; якщо не допоможе — напишіть у підтримку.</string>
+    <string name="error_restarting">VPN не запустився — застосунок перезапускається. Потім підключіться ще раз.</string>
+    <string name="error_system_refused">Android не дав запустити VPN у фоні. Відкрийте VPN4TV і підключіться ще раз.</string>
+    <string name="error_no_vpn_permission">У VPN4TV немає дозволу на VPN — найімовірніше, його забрав інший VPN-застосунок. Підключіться ще раз і дозвольте запит.</string>
+    <string name="error_empty_key">Ключ не знайдено або в ньому немає серверів. Оновіть ключ або додайте його заново.</string>
+    <string name="error_key_download_failed">Не вдалося завантажити ключ. Перевірте інтернет і спробуйте ще раз.</string>
+    <string name="error_key_update_failed">Ключ не оновився. Перевірте інтернет і спробуйте ще раз.</string>
+    <string name="error_vpn_revoked">VPN вимкнула система: увімкнено інший VPN-застосунок або VPN вимкнено в налаштуваннях Android.</string>
+    <string name="other_vpn_apps">Інші VPN-застосунки на цьому пристрої: %1$s.</string>
+    <string name="error_outline_key_not_fetched">Не вдалося отримати ключ Outline: сайт, який його видає, недоступний із вашої мережі або відповів помилкою. Попросіть у постачальника ключа звичайний ключ, що починається з ss://.</string>
+    <string name="error_outline_key_pick_another">Не вдалося отримати ключ Outline вибраного сервера: сайт, який його видає, недоступний із вашої мережі або відповів помилкою. Підключіться ще раз — застосунок сам вибере сервер («Авто») і спробує отримати ключ через нього.</string>
+    <string name="action_details">Докладніше</string>
+    <string name="action_hide_details">Приховати подробиці</string>
+    <string name="action_retry">Повторити</string>
+    <string name="action_open_settings">Відкрити налаштування</string>
+    <string name="action_try_again">Спробувати ще раз</string>
+    <string name="vpn_denied_tv_text">Без нього VPN не підключити. Натисніть «Спробувати ще раз» і дозвольте запит.</string>
+    <string name="no_vpn_dialog_title">Немає системного вікна VPN</string>
+    <string name="no_vpn_dialog_text">Android на цьому пристрої не може запитати дозвіл на VPN, тому VPN не ввімкнути. У режимі проксі VPN4TV працює як проксі SOCKS5 — його можна вказати в SmartTube та інших застосунках.</string>
+    <string name="action_enable_proxy_mode">Увімкнути режим проксі</string>
+    <!-- Quick Settings tile, launcher shortcuts and the home-screen widget (phones and tablets).
+         Shortcut labels: short ones up to 10 characters, long ones up to 25 (Google's limits). -->
+    <string name="shortcut_connect_long">Підключити VPN</string>
+    <string name="shortcut_disconnect_long">Відключити VPN</string>
+    <string name="shortcut_servers_long">Вибрати сервер</string>
+    <string name="shortcut_new_key">Новий ключ</string>
+    <string name="shortcut_new_key_long">Додати новий ключ</string>
+    <string name="widget_description">Стан VPN і кнопка підключення</string>
+    <string name="widget_no_key">Немає ключа</string>
+    <string name="widget_offer">Віджет VPN4TV: підключення одним дотиком із головного екрана.</string>
+    <!-- Wide windows, foldables, TalkBack and the settings groups (2026-11, Google's Android guidance) -->
+    <string name="settings_group_connection">Підключення</string>
+    <string name="settings_group_routing">Маршрутизація</string>
+    <string name="settings_group_own_key">Свій ключ</string>
+    <string name="setting_rate_app">Оцінити застосунок</string>
+    <string name="rate_offer_title">Оцініть VPN4TV</string>
+    <string name="rate_offer_text">Оцінка в Google Play допомагає іншим знайти застосунок. Відкриється його сторінка в Google Play.</string>
+    <string name="action_rate">Оцінити</string>
+    <string name="action_never_ask">Більше не питати</string>
+    <string name="setting_bypass_lan_proxy">У режимі проксі локальна мережа й так іде повз VPN</string>
+    <string name="setting_all_through_vpn_on">Увесь трафік іде через VPN</string>
+    <string name="setting_all_through_vpn_off">Російські сайти, банки й Госуслуги — напряму</string>
+    <plurals name="per_app_bypass_count">
+        <item quantity="one">%d застосунок — повз VPN</item>
+        <item quantity="few">%d застосунки — повз VPN</item>
+        <item quantity="many">%d застосунків — повз VPN</item>
+        <item quantity="other">%d застосунку — повз VPN</item>
+    </plurals>
+    <plurals name="per_app_only_count">
+        <item quantity="one">Через VPN лише %d застосунок</item>
+        <item quantity="few">Через VPN лише %d застосунки</item>
+        <item quantity="many">Через VPN лише %d застосунків</item>
+        <item quantity="other">Через VPN лише %d застосунку</item>
+    </plurals>
+    <string name="settings_pick_detail">Виберіть пункт налаштувань</string>
+    <string name="action_update_key_named">Оновити ключ «%1$s»</string>
+    <string name="action_delete_key_named">Видалити ключ «%1$s»</string>
+    <string name="qr_bot_link">QR-код із посиланням на бота</string>
+    <string name="qr_import_page">QR-код із посиланням на сторінку імпорту</string>
+    <!-- TV: no browser and no Telegram link (Google's TV-WB), TalkBack labels of actions -->
+    <string name="about_telegram_channel">Telegram-канал</string>
+    <string name="about_telegram_on_phone">Відкрийте на телефоні: відскануйте QR-код або знайдіть канал у Telegram</string>
+    <string name="about_telegram_qr">QR-код із посиланням на Telegram-канал</string>
+    <string name="install_broken_no_play">Google Play не відкрився. Відкрийте Google Play на цьому телевізорі, знайдіть VPN4TV і перевстановіть його.</string>
+    <string name="a11y_connect_vpn">підключити VPN</string>
+    <string name="a11y_disconnect_vpn">відключити VPN</string>
+    <string name="a11y_choose_server">вибрати сервер</string>
+    <!-- Android TV home screen: the "Quick connect" channel (not the app's name, Google's TV checklist) -->
+    <string name="channel_quick_connect">Швидке підключення</string>
+    <string name="channel_auto">Авто (найкращий)</string>
+    <string name="channel_auto_desc">Найшвидший сервер вашого ключа</string>
+    <string name="channel_server">Сервер %1$s</string>
+    <string name="channel_server_desc">Сервер вашого ключа</string>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">Купити в Google Play</string>
+    <string name="play_term_week">Тиждень</string>
+    <string name="play_term_month">Місяць</string>
+    <string name="play_term_half_year">Пів року</string>
+    <string name="play_term_year">Рік</string>
+    <string name="play_term_other">Підписка</string>
+    <plurals name="play_devices">
+        <item quantity="one">%d пристрій</item>
+        <item quantity="few">%d пристрої</item>
+        <item quantity="many">%d пристроїв</item>
+        <item quantity="other">%d пристрою</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="one">%d день безкоштовно</item>
+        <item quantity="few">%d дні безкоштовно</item>
+        <item quantity="many">%d днів безкоштовно</item>
+        <item quantity="other">%d дня безкоштовно</item>
+    </plurals>
+    <string name="play_renews">Підписка продовжується сама, доки ви не скасуєте її в Google Play. Безкоштовний період надається один раз на обліковий запис Google.</string>
+    <string name="play_unavailable">Купівля в Google Play зараз недоступна: %1$s</string>
+    <string name="play_pending">Оплата ще обробляється. Ключ з’явиться, коли Google її підтвердить.</string>
+    <string name="play_setup_telegram">Зручно налаштувати через Telegram</string>
+    <string name="play_order_number">Номер замовлення: %1$s</string>
+    <string name="play_manage">Керувати підпискою в Google Play</string>
+    <string name="link_add_key">Купити або додати ключ →</string>
+    <string name="title_buy_or_add_key">Купити або додати ключ</string>
+    <string name="play_change_plan_hint">Підписку вже оформлено. Вибраний тариф замінить нинішній, решту часу буде зараховано.</string>
+    <string name="play_already_owned">Цей тариф уже оформлено на вашому обліковому записі Google.</string>
+</resources>

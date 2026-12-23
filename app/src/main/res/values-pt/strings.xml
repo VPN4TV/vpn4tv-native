@@ -1,0 +1,325 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Portuguese. This folder holds the Brazilian text and serves every Portuguese locale;
+         values-pt-rPT overrides the strings that read differently in Portugal. -->
+
+    <!-- Common Actions -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancelar</string>
+    <string name="search">Pesquisar</string>
+
+    <!-- Common States -->
+    <string name="enabled">Ativado</string>
+    <string name="disabled">Desativado</string>
+
+    <!-- Navigation Titles -->
+    <string name="title_dashboard">Início</string>
+    <string name="title_settings">Configurações</string>
+
+    <!-- Profiles -->
+    <string name="profile_imported">Chave adicionada</string>
+    <string name="profile_name">Nome</string>
+    <string name="profile_type_local">Local</string>
+    <string name="profile_type_remote">Remoto</string>
+    <string name="profile_source_create_new">Criar novo</string>
+    <string name="profile_source_import">Importar</string>
+    <string name="import_action">Importar</string>
+
+    <!-- Log -->
+    <string name="search_logs_placeholder">Pesquisar nos registros…</string>
+    <string name="selected_count">Selecionados: %d</string>
+
+    <!-- Per-App Proxy -->
+    <string name="per_app_proxy_mode">Modo do proxy</string>
+    <string name="per_app_proxy_mode_include">Incluir</string>
+    <string name="per_app_proxy_mode_exclude">Excluir</string>
+    <string name="per_app_proxy_mode_exclude_description">Os apps selecionados ficam fora da VPN</string>
+    <string name="per_app_proxy_action_copy">Copiar</string>
+    <string name="per_app_proxy_action_copy_package_name">Nome do pacote</string>
+    <string name="per_app_proxy_action_copy_uid">UID</string>
+    <string name="per_app_proxy_sort_mode">Ordenar por</string>
+    <string name="per_app_proxy_sort_mode_name">Por nome</string>
+    <string name="per_app_proxy_sort_mode_package_name">Por nome do pacote</string>
+    <string name="per_app_proxy_sort_mode_uid">Por UID</string>
+    <string name="per_app_proxy_sort_mode_install_time">Por data de instalação</string>
+    <string name="per_app_proxy_sort_mode_update_time">Por data de atualização</string>
+    <string name="per_app_proxy_sort_mode_reverse">Inverter</string>
+    <string name="per_app_proxy_filter">Filtro</string>
+    <string name="per_app_proxy_hide_system_apps">Ocultar apps do sistema</string>
+    <string name="per_app_proxy_hide_offline_apps">Ocultar apps sem acesso à rede</string>
+    <string name="per_app_proxy_hide_disabled_apps">Ocultar apps desativados</string>
+    <string name="per_app_proxy_select">Selecionar</string>
+    <string name="per_app_proxy_select_all">Selecionar tudo</string>
+    <string name="per_app_proxy_select_none">Desmarcar tudo</string>
+    <string name="per_app_proxy_backup">Backup</string>
+    <string name="per_app_proxy_import">Importar da área de transferência</string>
+    <string name="per_app_proxy_export">Exportar para a área de transferência</string>
+    <string name="per_app_proxy_scan">Verificar</string>
+    <string name="per_app_proxy_scan_china_apps">Apps da China</string>
+    <string name="content_description_app_icon">Ícone do app</string>
+
+    <!-- Errors -->
+    <string name="error_no_vpn_dialog">Este dispositivo não tem a caixa de diálogo de VPN do sistema. É possível conectar no modo proxy.</string>
+    <string name="error_import_too_large">O arquivo é grande demais para importar — é o arquivo certo?</string>
+    <string name="refreshing_expired_subscription">A chave expirou — atualizando…</string>
+    <string name="subscription_until">até %1$s</string>
+    <string name="subscription_expired">expirada</string>
+    <string name="file_manager_missing">O dispositivo não tem o seletor de arquivos padrão do Android. Instale um, como o Material Files.</string>
+
+    <!-- Scanning -->
+    <string name="profile_add_scan_use_front_camera">Câmera frontal</string>
+    <string name="profile_add_scan_use_vendor_analyzer">Analisador MLKit</string>
+    <string name="profile_add_scan_enable_torch">Lanterna</string>
+
+    <!-- Icon Selection -->
+    <string name="close_search">Fechar pesquisa</string>
+
+    <!-- Content Descriptions (Accessibility) -->
+    <string name="content_description_clear_search">Limpar pesquisa</string>
+    <string name="content_description_resume_logs">Retomar</string>
+    <string name="content_description_pause_logs">Pausar</string>
+
+    <!-- Privileged Enhancement -->
+    <string name="title_logs">Registros</string>
+    <string name="title_about">Sobre</string>
+    <string name="logs_empty">Conecte a VPN para ver os registros</string>
+    <string name="logs_none_at_level">Ainda não há entradas neste nível</string>
+    <string name="logs_nothing_found">Nada encontrado</string>
+    <string name="action_clear">Limpar</string>
+    <string name="about_license">GPLv3 • Baseado no sing-box da SagerNet\nXray-core (MPLv2) • Outline SDK (Apache 2.0) • AmneziaWG (MIT)</string>
+    <string name="about_licenses">Licenças de código aberto</string>
+    <string name="about_telegram">Canal no Telegram:</string>
+    <string name="about_privacy">Política de privacidade</string>
+    <string name="about_privacy_url">https://vpn4tv.com/privacy.html#en</string>
+    <string name="about_privacy_on_phone">Abra no celular: leia o código QR ou digite o endereço</string>
+    <string name="about_privacy_qr">Código QR com o link da política de privacidade</string>
+    <string name="setting_auto_connect">Conectar ao ligar o dispositivo</string>
+    <string name="setting_auto_connect_desc">Restaura a conexão VPN quando o dispositivo liga</string>
+    <string name="setting_restart_after_kill">Reiniciar a VPN depois que o Android fechar o app</string>
+    <string name="setting_restart_after_kill_desc">Se o Android fechar o app para liberar memória, a VPN volta a ligar. Três reinícios em uma hora desativam esta opção</string>
+    <string name="vpn_ended_title">A VPN foi desligada</string>
+    <string name="vpn_ended_restart_text">O Android fechou o VPN4TV para liberar memória, e a VPN foi desligada. Reiniciar a VPN quando isso acontecer? O VPN4TV vai religar a VPN sozinho. Depois de três reinícios em uma hora, esta opção se desativa sozinha.</string>
+    <string name="vpn_ended_tcl_text">O app de segurança da TV TCL fechou o VPN4TV, e a VPN foi desligada. Abra-o (Safety Guard ou TCL Guard), vá em Permission Shield → Auto Launch Permission, defina Auto manager como Closed e VPN4TV como Opened, e faça o mesmo em Relevance Start Permission. Depois ative aqui o reinício: o VPN4TV vai religar a VPN sozinho.</string>
+    <string name="vpn_ended_tcl_restart_on_text">O app de segurança da TV TCL fechou o VPN4TV, e a VPN foi desligada. O reinício depois que o Android fecha o app está ativado, mas esse app impediu que funcionasse. Abra-o (Safety Guard ou TCL Guard), vá em Permission Shield → Auto Launch Permission, defina Auto manager como Closed e VPN4TV como Opened, e faça o mesmo em Relevance Start Permission.</string>
+    <string name="action_turn_on">Ativar</string>
+    <string name="setting_proxy_mode">Modo proxy</string>
+    <string name="setting_proxy_mode_desc">Para dispositivos que não conseguem usar uma VPN: um proxy SOCKS5 para o SmartTube</string>
+    <string name="setting_bypass_lan">Rede local fora da VPN</string>
+    <string name="setting_bypass_lan_desc">Chromecast, servidores de mídia, impressoras e o roteador ficam fora da VPN</string>
+    <string name="setting_fake_dns">Contornar o bloqueio de DNS</string>
+    <string name="setting_fake_dns_desc">FakeDNS: o servidor da VPN resolve os endereços dos sites. Desative se a conexão travar.</string>
+    <string name="setting_all_through_vpn">Tudo pela VPN</string>
+    <string name="settings_torrents_note">Torrents sempre vão direto, fora da VPN, conforme os termos de uso.</string>
+    <string name="setting_lan_import_desc">Adicione uma chave pelo navegador do celular, pela rede local</string>
+    <string name="lan_import_title">Importar pela rede local</string>
+    <string name="lan_import_step1">No celular, abra em qualquer navegador:</string>
+    <string name="lan_import_step2">Ou leia o código QR. Cole ali a chave ou um link para ela.</string>
+    <string name="lan_import_no_network">Sem rede local. Conecte a TV ao Wi-Fi ou à Ethernet e tente de novo.</string>
+    <string name="lan_import_added">Adicionada: %1$s</string>
+    <string name="lan_import_done">Chave adicionada — confira na TV</string>
+    <string name="add_lan_fallback_hint">O Telegram não abre? Adicione a chave de outra forma:</string>
+    <string name="add_lan_fallback_button">Adicionar pela rede local</string>
+    <string name="manual_import_title">Importação manual</string>
+    <string name="setting_manual_import_desc">Adicione uma chave colando o link dela</string>
+    <string name="manual_import_hint">Cole o link de uma chave, links de servidores (vless://, ss://, …) ou uma configuração do sing-box.</string>
+    <string name="manual_import_field">Configuração</string>
+    <string name="proxy_mode_card_title">Proxy em execução</string>
+    <string name="proxy_mode_card_hint">Configure o SmartTube ou outro app para usar o proxy SOCKS5 em 127.0.0.1:12334</string>
+    <string name="session_traffic">Sessão</string>
+    <string name="title_per_app_proxy">Proxy por app</string>
+    <string name="setting_per_app_enabled">Lista de apps personalizada</string>
+    <string name="setting_disabled">Desativado</string>
+    <string name="mode_exclude">Excluir</string>
+    <string name="mode_include">Incluir</string>
+    <string name="mode_exclude_desc">Os apps selecionados ficam fora da VPN (todo o resto passa pela VPN)</string>
+    <string name="mode_include_desc">Só os apps selecionados usam a VPN (todo o resto vai direto)</string>
+    <string name="show_system_apps">Mostrar apps do sistema</string>
+
+    <!-- VPN4TV UI strings -->
+    <string name="error_install_broken">Um componente do app não carregou — a instalação está danificada. Reinstale pelo Google Play.</string>
+    <string name="install_broken_banner">⚠ O app não foi instalado corretamente neste dispositivo (falta um componente). Reinstale-o pelo Google Play.</string>
+    <string name="install_broken_button">Reinstalar pelo Google Play</string>
+    <string name="status_loading">Carregando…</string>
+    <string name="status_connected">Conectado</string>
+    <string name="status_connecting">Conectando…</string>
+    <string name="status_disconnecting">Desconectando…</string>
+    <string name="status_disconnected">Desconectado</string>
+    <string name="action_connect">Conectar</string>
+    <string name="action_disconnect">Desconectar</string>
+    <string name="label_server">Servidor:</string>
+    <string name="nav_servers">Servidores</string>
+    <string name="nav_profiles">Chaves</string>
+    <string name="action_update_subscription">Atualizar chave</string>
+    <string name="link_add_telegram">Adicionar chave pelo Telegram →</string>
+    <string name="title_servers">Servidores</string>
+    <string name="servers_empty">Conecte a VPN primeiro para ver os servidores</string>
+    <string name="action_test_all">Testar todos</string>
+    <string name="title_subscriptions">Chaves</string>
+    <string name="action_add_telegram">Adicionar uma chave pelo Telegram</string>
+    <string name="title_add_subscription">Adicionar chave</string>
+    <string name="add_send_code">Envie este código para</string>
+    <string name="add_scan_qr">ou leia o código QR com o celular</string>
+    <string name="add_enter_on_web">ou digite-o em api.vpn4tv.com</string>
+    <string name="open_telegram_bot">Abrir @VPN4TV_Bot</string>
+    <string name="add_waiting">Aguardando o bot do Telegram…</string>
+    <string name="add_adding">Adicionando a chave…</string>
+    <string name="add_success">Chave adicionada!</string>
+    <string name="add_failed">Não foi possível adicionar a chave</string>
+    <string name="add_retry_prefix">Tentar de novo</string>
+    <string name="add_retry_primary">servidor principal</string>
+    <string name="add_retry_mirror">servidor reserva</string>
+    <string name="error_no_subscription">Nenhuma chave adicionada</string>
+    <string name="error_vpn_denied">Permissão de VPN não concedida</string>
+    <!-- 2026-11 UI guidelines pass -->
+    <string name="action_back">Voltar</string>
+    <string name="unit_bytes">B</string>
+    <string name="unit_kb">KB</string>
+    <string name="unit_mb">MB</string>
+    <string name="unit_gb">GB</string>
+    <string name="log_filter_all">Todos</string>
+    <string name="log_filter_info">Info</string>
+    <string name="log_filter_warn">Avisos</string>
+    <string name="log_filter_error">Erros</string>
+    <string name="profile_action_select">Usar esta chave</string>
+    <string name="profile_action_update">Atualizar</string>
+    <string name="profile_action_delete">Excluir</string>
+    <string name="profile_delete_title">Excluir a chave?</string>
+    <string name="profile_delete_text">“%1$s” será removida deste dispositivo.</string>
+    <string name="action_copy_code">Copiar código</string>
+    <string name="code_copied">Código copiado</string>
+    <string name="action_show_qr">Mostrar código QR para outro dispositivo</string>
+    <string name="action_hide_qr">Ocultar código QR</string>
+    <string name="phone_add_hint">Envie este código ao bot no Telegram. A chave aparecerá aqui sozinha.</string>
+    <string name="action_add">Adicionar</string>
+    <string name="action_paste_key">Colar chave</string>
+    <string name="unit_ms">ms</string>
+    <string name="action_share_logs">Compartilhar registro</string>
+    <string name="action_send_to_support">Enviar ao suporte</string>
+    <string name="action_send">Enviar</string>
+    <string name="send_to_support_text">Envia ao suporte do VPN4TV o registro e o estado da rede deste dispositivo, sem chaves nem o ID da instalação, e mostra um código para informar a @vpn4tv_support.</string>
+    <string name="send_to_support_sending">Enviando…</string>
+    <string name="sent_to_support_title">Enviado ao suporte</string>
+    <string name="support_code_text">Código: %1$s. Informe-o a @vpn4tv_support no Telegram.</string>
+    <string name="support_report_saved_title">Salvo, ainda não enviado</string>
+    <string name="support_report_saved_text">Não há conexão com o suporte no momento. O relatório será enviado sozinho quando houver: desligue a VPN ou aguarde. Código: %1$s. Informe-o a @vpn4tv_support no Telegram.</string>
+    <string name="support_report_failed_title">Não foi possível enviar</string>
+    <string name="support_report_failed_text">Verifique a conexão com a internet e tente de novo.</string>
+    <!-- Notifications, connection errors and messages (2026-11, Google's Android guidance) -->
+    <string name="notification_channel_vpn">Status da VPN</string>
+    <string name="notification_channel_vpn_desc">Exibida enquanto a VPN está ligada: o estado, o servidor e um botão Desconectar.</string>
+    <string name="notification_connected_server">Conectado a %1$s</string>
+    <string name="notification_prompt_text">Mostrar o status da VPN e um botão Desconectar no painel de notificações?</string>
+    <string name="action_continue">Continuar</string>
+    <string name="action_not_now">Agora não</string>
+    <string name="settings_notifications">Notificações</string>
+    <string name="setting_notifications_off">As notificações estão desativadas</string>
+    <string name="setting_notifications_off_desc">O painel não mostra o status da VPN nem o botão Desconectar.</string>
+    <string name="action_allow">Permitir</string>
+    <string name="setting_notification_server">Servidor atual na notificação</string>
+    <string name="setting_notification_server_desc">“Conectado a …” abaixo do nome da chave</string>
+    <string name="setting_notification_system">Configurações de notificação</string>
+    <string name="setting_notification_system_desc">Som, aparência e desativação, nas configurações do Android</string>
+    <string name="setting_always_on">VPN sempre ativa</string>
+    <string name="setting_always_on_desc">Uma configuração do Android: o Android liga a VPN quando o dispositivo inicia, e a internet pode ser bloqueada sem ela.</string>
+    <string name="always_on_note">Esta é uma VPN sempre ativa: o Android a liga e desliga.</string>
+    <string name="always_on_note_lockdown">Esta é uma VPN sempre ativa: o Android a liga e desliga, e bloqueia a internet sem ela.</string>
+    <string name="action_vpn_settings">Configurações de VPN do Android</string>
+    <string name="error_start_failed">Não foi possível iniciar a VPN. Reinicie o app; se não ajudar, fale com o suporte.</string>
+    <string name="error_restarting">A VPN não iniciou, por isso o app está reiniciando. Depois, conecte de novo.</string>
+    <string name="error_system_refused">O Android não deixou a VPN iniciar em segundo plano. Abra o VPN4TV e conecte de novo.</string>
+    <string name="error_no_vpn_permission">O VPN4TV perdeu a permissão de VPN, provavelmente para outro app de VPN. Conecte de novo e aceite a solicitação.</string>
+    <string name="error_empty_key">A chave não foi encontrada ou não tem servidores. Atualize-a ou adicione-a de novo.</string>
+    <string name="error_key_download_failed">Não foi possível baixar a chave. Verifique a conexão com a internet e tente de novo.</string>
+    <string name="error_key_update_failed">Não foi possível atualizar a chave. Verifique a conexão com a internet e tente de novo.</string>
+    <string name="error_vpn_revoked">O Android desligou a VPN: outro app de VPN foi ativado, ou a VPN foi desligada nas configurações do Android.</string>
+    <string name="other_vpn_apps">Outros apps de VPN neste dispositivo: %1$s.</string>
+    <string name="error_outline_key_not_fetched">Não foi possível obter a chave Outline: o site que a fornece não pode ser acessado desta rede ou respondeu com erro. Peça ao fornecedor da chave uma chave comum, que começa com ss://.</string>
+    <string name="error_outline_key_pick_another">Não foi possível obter a chave Outline do servidor escolhido: o site que a fornece não pode ser acessado desta rede ou respondeu com erro. Conecte de novo — o app escolherá o servidor sozinho (Auto) e tentará obter a chave por ele.</string>
+    <string name="action_details">Detalhes</string>
+    <string name="action_hide_details">Ocultar detalhes</string>
+    <string name="action_retry">Tentar de novo</string>
+    <string name="action_open_settings">Abrir configurações</string>
+    <string name="action_try_again">Tentar de novo</string>
+    <string name="vpn_denied_tv_text">Sem ela a VPN não consegue conectar. Escolha Tentar de novo e aceite a solicitação.</string>
+    <string name="no_vpn_dialog_title">Sem a caixa de diálogo de VPN do sistema</string>
+    <string name="no_vpn_dialog_text">O Android deste dispositivo não consegue pedir a permissão de VPN, por isso a VPN não pode ser ligada. No modo proxy, o VPN4TV funciona como um proxy SOCKS5 que o SmartTube e outros apps podem usar.</string>
+    <string name="action_enable_proxy_mode">Ativar o modo proxy</string>
+    <!-- Quick Settings tile, launcher shortcuts and the home-screen widget (phones and tablets).
+         Shortcut labels: short ones up to 10 characters, long ones up to 25 (Google's limits). -->
+    <string name="shortcut_connect_long">Conectar a VPN</string>
+    <string name="shortcut_disconnect_long">Desconectar a VPN</string>
+    <string name="shortcut_servers_long">Escolher um servidor</string>
+    <string name="shortcut_new_key">Nova chave</string>
+    <string name="shortcut_new_key_long">Adicionar nova chave</string>
+    <string name="widget_description">Status da VPN e um botão para conectar</string>
+    <string name="widget_no_key">Sem chave</string>
+    <string name="widget_offer">Widget do VPN4TV: conecte com um toque na tela inicial.</string>
+    <!-- Wide windows, foldables, TalkBack and the settings groups (2026-11, Google's Android guidance) -->
+    <string name="settings_group_connection">Conexão</string>
+    <string name="settings_group_routing">Roteamento</string>
+    <string name="settings_group_own_key">Chave própria</string>
+    <string name="setting_rate_app">Avaliar o app</string>
+    <string name="rate_offer_title">Avalie o VPN4TV</string>
+    <string name="rate_offer_text">Uma avaliação no Google Play ajuda outras pessoas a encontrar o app. A página dele no Google Play será aberta.</string>
+    <string name="action_rate">Avaliar</string>
+    <string name="action_never_ask">Não perguntar de novo</string>
+    <string name="setting_bypass_lan_proxy">No modo proxy, a rede local fica fora da VPN de qualquer forma</string>
+    <string name="setting_all_through_vpn_on">Todo o tráfego passa pela VPN</string>
+    <string name="setting_all_through_vpn_off">Sites russos, bancos e o Gosuslugi vão direto</string>
+    <plurals name="per_app_bypass_count">
+        <item quantity="one">%d app fica fora da VPN</item>
+        <item quantity="many">%d de apps ficam fora da VPN</item>
+        <item quantity="other">%d apps ficam fora da VPN</item>
+    </plurals>
+    <plurals name="per_app_only_count">
+        <item quantity="one">Só %d app usa a VPN</item>
+        <item quantity="many">Só %d de apps usam a VPN</item>
+        <item quantity="other">Só %d apps usam a VPN</item>
+    </plurals>
+    <string name="settings_pick_detail">Escolha uma configuração</string>
+    <string name="action_update_key_named">Atualizar a chave “%1$s”</string>
+    <string name="action_delete_key_named">Excluir a chave “%1$s”</string>
+    <string name="qr_bot_link">Código QR com um link para o bot</string>
+    <string name="qr_import_page">Código QR com um link para a página de importação</string>
+    <!-- TV: no browser and no Telegram link (Google's TV-WB), TalkBack labels of actions -->
+    <string name="about_telegram_channel">Canal no Telegram</string>
+    <string name="about_telegram_on_phone">Abra no celular: leia o código QR ou procure o canal no Telegram</string>
+    <string name="about_telegram_qr">Código QR com o link do canal no Telegram</string>
+    <string name="install_broken_no_play">O Google Play não abriu. Abra o Google Play nesta TV, procure o VPN4TV e reinstale-o.</string>
+    <string name="a11y_connect_vpn">conectar a VPN</string>
+    <string name="a11y_disconnect_vpn">desconectar a VPN</string>
+    <string name="a11y_choose_server">escolher um servidor</string>
+    <!-- Android TV home screen: the "Quick connect" channel (not the app's name, Google's TV checklist) -->
+    <string name="channel_quick_connect">Conexão rápida</string>
+    <string name="channel_auto">Auto (melhor)</string>
+    <string name="channel_auto_desc">O servidor mais rápido da chave</string>
+    <string name="channel_server">Servidor %1$s</string>
+    <string name="channel_server_desc">Um servidor da chave</string>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">Comprar no Google Play</string>
+    <string name="play_term_week">Semana</string>
+    <string name="play_term_month">Mês</string>
+    <string name="play_term_half_year">6 meses</string>
+    <string name="play_term_year">Ano</string>
+    <string name="play_term_other">Assinatura</string>
+    <plurals name="play_devices">
+        <item quantity="one">%d dispositivo</item>
+        <item quantity="many">%d de dispositivos</item>
+        <item quantity="other">%d dispositivos</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="one">Primeiro, %d dia grátis</item>
+        <item quantity="many">Primeiro, %d de dias grátis</item>
+        <item quantity="other">Primeiro, %d dias grátis</item>
+    </plurals>
+    <string name="play_renews">A assinatura é renovada automaticamente até ser cancelada no Google Play. O teste grátis é concedido uma vez por conta do Google.</string>
+    <string name="play_unavailable">A compra no Google Play não está disponível no momento: %1$s</string>
+    <string name="play_pending">O pagamento ainda está sendo processado. A chave aparecerá quando o Google confirmar.</string>
+    <string name="play_setup_telegram">Configurar de forma prática pelo Telegram</string>
+    <string name="play_order_number">Número do pedido: %1$s</string>
+    <string name="play_manage">Gerenciar a assinatura no Google Play</string>
+    <string name="link_add_key">Comprar ou adicionar chave →</string>
+    <string name="title_buy_or_add_key">Comprar ou adicionar chave</string>
+    <string name="play_change_plan_hint">Já existe uma assinatura. O plano escolhido a substitui; o tempo restante é creditado.</string>
+    <string name="play_already_owned">Este plano já está na conta do Google.</string>
+</resources>

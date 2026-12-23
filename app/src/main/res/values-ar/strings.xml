@@ -1,0 +1,336 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Arabic. Right-to-left: the arrow of a link at the end of a line points left (←), as in Persian. -->
+
+    <!-- Common Actions -->
+    <string name="ok">حسنًا</string>
+    <string name="cancel">إلغاء</string>
+    <string name="search">بحث</string>
+
+    <!-- Common States -->
+    <string name="enabled">مفعّل</string>
+    <string name="disabled">معطّل</string>
+
+    <!-- Navigation Titles -->
+    <string name="title_dashboard">الرئيسية</string>
+    <string name="title_settings">الإعدادات</string>
+
+    <!-- Profiles -->
+    <string name="profile_imported">تمت إضافة المفتاح</string>
+    <string name="profile_name">الاسم</string>
+    <string name="profile_type_local">محلي</string>
+    <string name="profile_type_remote">بعيد</string>
+    <string name="profile_source_create_new">إنشاء جديد</string>
+    <string name="profile_source_import">استيراد</string>
+    <string name="import_action">استيراد</string>
+
+    <!-- Log -->
+    <string name="search_logs_placeholder">البحث في السجلات…</string>
+    <string name="selected_count">المحدّد: %d</string>
+
+    <!-- Per-App Proxy -->
+    <string name="per_app_proxy_mode">وضع البروكسي</string>
+    <string name="per_app_proxy_mode_include">تضمين</string>
+    <string name="per_app_proxy_mode_exclude">استثناء</string>
+    <string name="per_app_proxy_mode_exclude_description">التطبيقات المحدّدة تُستثنى من VPN</string>
+    <string name="per_app_proxy_action_copy">نسخ</string>
+    <string name="per_app_proxy_action_copy_package_name">اسم الحزمة</string>
+    <string name="per_app_proxy_action_copy_uid">UID</string>
+    <string name="per_app_proxy_sort_mode">الترتيب حسب</string>
+    <string name="per_app_proxy_sort_mode_name">حسب الاسم</string>
+    <string name="per_app_proxy_sort_mode_package_name">حسب اسم الحزمة</string>
+    <string name="per_app_proxy_sort_mode_uid">حسب UID</string>
+    <string name="per_app_proxy_sort_mode_install_time">حسب وقت التثبيت</string>
+    <string name="per_app_proxy_sort_mode_update_time">حسب وقت التحديث</string>
+    <string name="per_app_proxy_sort_mode_reverse">عكس</string>
+    <string name="per_app_proxy_filter">تصفية</string>
+    <string name="per_app_proxy_hide_system_apps">إخفاء تطبيقات النظام</string>
+    <string name="per_app_proxy_hide_offline_apps">إخفاء التطبيقات التي لا تتصل بالشبكة</string>
+    <string name="per_app_proxy_hide_disabled_apps">إخفاء التطبيقات المعطّلة</string>
+    <string name="per_app_proxy_select">تحديد</string>
+    <string name="per_app_proxy_select_all">تحديد الكل</string>
+    <string name="per_app_proxy_select_none">إلغاء تحديد الكل</string>
+    <string name="per_app_proxy_backup">نسخ احتياطي</string>
+    <string name="per_app_proxy_import">استيراد من الحافظة</string>
+    <string name="per_app_proxy_export">تصدير إلى الحافظة</string>
+    <string name="per_app_proxy_scan">فحص</string>
+    <string name="per_app_proxy_scan_china_apps">التطبيقات الصينية</string>
+    <string name="content_description_app_icon">أيقونة التطبيق</string>
+
+    <!-- Errors -->
+    <string name="error_no_vpn_dialog">لا يحتوي هذا الجهاز على نافذة VPN الخاصة بالنظام. يمكنك الاتصال في وضع البروكسي.</string>
+    <string name="error_import_too_large">الملف كبير جدًا للاستيراد — هل اخترت الملف الصحيح؟</string>
+    <string name="refreshing_expired_subscription">انتهت صلاحية المفتاح — جارٍ التحديث…</string>
+    <string name="subscription_until">حتى %1$s</string>
+    <string name="subscription_expired">منتهي الصلاحية</string>
+    <string name="file_manager_missing">يفتقر جهازك إلى أداة اختيار الملفات القياسية في Android. ثبّت واحدة، مثل Material Files.</string>
+
+    <!-- Scanning -->
+    <string name="profile_add_scan_use_front_camera">الكاميرا الأمامية</string>
+    <string name="profile_add_scan_use_vendor_analyzer">محلّل MLKit</string>
+    <string name="profile_add_scan_enable_torch">الكشّاف</string>
+
+    <!-- Icon Selection -->
+    <string name="close_search">إغلاق البحث</string>
+
+    <!-- Content Descriptions (Accessibility) -->
+    <string name="content_description_clear_search">مسح البحث</string>
+    <string name="content_description_resume_logs">استئناف</string>
+    <string name="content_description_pause_logs">إيقاف مؤقت</string>
+
+    <!-- Privileged Enhancement -->
+    <string name="title_logs">السجلات</string>
+    <string name="title_about">حول</string>
+    <string name="logs_empty">اتصل بـ VPN لعرض السجلات</string>
+    <string name="logs_none_at_level">لا توجد إدخالات بهذا المستوى بعد</string>
+    <string name="logs_nothing_found">لم يُعثر على شيء</string>
+    <string name="action_clear">مسح</string>
+    <string name="about_license">GPLv3 • مبني على sing-box من SagerNet\nXray-core (MPLv2) • Outline SDK (Apache 2.0) • AmneziaWG (MIT)</string>
+    <string name="about_licenses">تراخيص المصادر المفتوحة</string>
+    <string name="about_telegram">قناة تيليجرام:</string>
+    <string name="about_privacy">سياسة الخصوصية</string>
+    <string name="about_privacy_url">https://vpn4tv.com/privacy.html#en</string>
+    <string name="about_privacy_on_phone">افتحها على هاتفك: امسح رمز QR أو اكتب العنوان</string>
+    <string name="about_privacy_qr">رمز QR يحتوي على رابط سياسة الخصوصية</string>
+    <string name="setting_auto_connect">اتصال تلقائي عند تشغيل الجهاز</string>
+    <string name="setting_auto_connect_desc">استعادة اتصال VPN عند بدء تشغيل الجهاز</string>
+    <string name="setting_restart_after_kill">إعادة تشغيل VPN بعد إغلاق Android للتطبيق</string>
+    <string name="setting_restart_after_kill_desc">إذا أغلق Android التطبيق لتحرير الذاكرة، يعود VPN إلى العمل. ثلاث مرات إعادة تشغيل خلال ساعة توقف هذه الميزة</string>
+    <string name="vpn_ended_title">توقّف VPN</string>
+    <string name="vpn_ended_restart_text">أغلق Android تطبيق VPN4TV لتحرير الذاكرة، فتوقّف VPN. هل تريد إعادة تشغيل VPN بعد ذلك؟ سيعيد VPN4TV تشغيل VPN تلقائيًا. بعد ثلاث مرات إعادة تشغيل خلال ساعة تتوقف هذه الميزة من تلقاء نفسها.</string>
+    <string name="vpn_ended_tcl_text">أغلق تطبيق الأمان في تلفزيون TCL تطبيق VPN4TV، فتوقّف VPN. افتحه (Safety Guard أو TCL Guard)، وانتقل إلى Permission Shield → Auto Launch Permission، واضبط Auto manager على Closed و VPN4TV على Opened، ثم افعل الشيء نفسه في Relevance Start Permission. بعد ذلك فعّل إعادة التشغيل هنا: سيعيد VPN4TV تشغيل VPN تلقائيًا.</string>
+    <string name="vpn_ended_tcl_restart_on_text">أغلق تطبيق الأمان في تلفزيون TCL تطبيق VPN4TV، فتوقّف VPN. إعادة التشغيل بعد إغلاق Android للتطبيق مفعّلة، لكن ذلك التطبيق منعها من العمل. افتحه (Safety Guard أو TCL Guard)، وانتقل إلى Permission Shield → Auto Launch Permission، واضبط Auto manager على Closed و VPN4TV على Opened، ثم افعل الشيء نفسه في Relevance Start Permission.</string>
+    <string name="action_turn_on">تشغيل</string>
+    <string name="setting_proxy_mode">وضع البروكسي</string>
+    <string name="setting_proxy_mode_desc">للأجهزة التي لا تستطيع تشغيل VPN: بروكسي SOCKS5 لتطبيق SmartTube</string>
+    <string name="setting_bypass_lan">تجاوز الشبكة المحلية</string>
+    <string name="setting_bypass_lan_desc">Chromecast وخوادم الوسائط والطابعات والراوتر تعمل خارج VPN</string>
+    <string name="setting_fake_dns">تجاوز حجب DNS</string>
+    <string name="setting_fake_dns_desc">FakeDNS: خادم VPN هو الذي يبحث عن عناوين المواقع. عطّله إذا تعلّق الاتصال.</string>
+    <string name="setting_all_through_vpn">كل شيء عبر VPN</string>
+    <string name="settings_torrents_note">التورنت يمرّ دائمًا مباشرةً خارج VPN، وفقًا لشروط الاستخدام.</string>
+    <string name="setting_lan_import_desc">إضافة مفتاح من متصفّح هاتفك عبر الشبكة المحلية</string>
+    <string name="lan_import_title">استيراد عبر الشبكة المحلية</string>
+    <string name="lan_import_step1">على هاتفك، افتح في أي متصفّح:</string>
+    <string name="lan_import_step2">أو امسح رمز QR. ثم الصق مفتاحك أو رابطًا إليه هناك.</string>
+    <string name="lan_import_no_network">لا توجد شبكة محلية. صِل التلفزيون بشبكة Wi-Fi أو Ethernet وحاول مجددًا.</string>
+    <string name="lan_import_added">تمت الإضافة: %1$s</string>
+    <string name="lan_import_done">تمت إضافة المفتاح — تحقّق من التلفزيون</string>
+    <string name="add_lan_fallback_hint">تعذّر الوصول إلى تيليجرام؟ أضف مفتاحك بطريقة أخرى:</string>
+    <string name="add_lan_fallback_button">إضافة عبر الشبكة المحلية</string>
+    <string name="manual_import_title">استيراد يدوي</string>
+    <string name="setting_manual_import_desc">إضافة مفتاح بلصق رابطه</string>
+    <string name="manual_import_hint">الصق رابط مفتاح، أو روابط خوادم (vless://، ss://، …)، أو تكوين sing-box.</string>
+    <string name="manual_import_field">التكوين</string>
+    <string name="proxy_mode_card_title">البروكسي يعمل</string>
+    <string name="proxy_mode_card_hint">اضبط SmartTube أو تطبيقًا آخر على استخدام بروكسي SOCKS5 على 127.0.0.1:12334</string>
+    <string name="session_traffic">الجلسة</string>
+    <string name="title_per_app_proxy">بروكسي لكل تطبيق</string>
+    <string name="setting_per_app_enabled">قائمة تطبيقات مخصّصة</string>
+    <string name="setting_disabled">معطّل</string>
+    <string name="mode_exclude">استثناء</string>
+    <string name="mode_include">تضمين</string>
+    <string name="mode_exclude_desc">التطبيقات المحدّدة تتجاوز VPN (وكل ما عداها يمرّ عبر VPN)</string>
+    <string name="mode_include_desc">التطبيقات المحدّدة فقط تستخدم VPN (وكل ما عداها مباشر)</string>
+    <string name="show_system_apps">عرض تطبيقات النظام</string>
+
+    <!-- VPN4TV UI strings -->
+    <string name="error_install_broken">تعذّر تحميل أحد مكوّنات التطبيق — التثبيت تالف. أعد التثبيت من Google Play.</string>
+    <string name="install_broken_banner">⚠ لم يُثبَّت التطبيق بشكل صحيح على هذا الجهاز (أحد المكوّنات مفقود). أعد تثبيته من Google Play.</string>
+    <string name="install_broken_button">إعادة التثبيت من Google Play</string>
+    <string name="status_loading">جارٍ التحميل…</string>
+    <string name="status_connected">متصل</string>
+    <string name="status_connecting">جارٍ الاتصال…</string>
+    <string name="status_disconnecting">جارٍ قطع الاتصال…</string>
+    <string name="status_disconnected">غير متصل</string>
+    <string name="action_connect">اتصال</string>
+    <string name="action_disconnect">قطع الاتصال</string>
+    <string name="label_server">الخادم:</string>
+    <string name="nav_servers">الخوادم</string>
+    <string name="nav_profiles">المفاتيح</string>
+    <string name="action_update_subscription">تحديث المفتاح</string>
+    <string name="link_add_telegram">إضافة مفتاح عبر تيليجرام ←</string>
+    <string name="title_servers">الخوادم</string>
+    <string name="servers_empty">اتصل بـ VPN أولًا لعرض الخوادم</string>
+    <string name="action_test_all">اختبار الكل</string>
+    <string name="title_subscriptions">المفاتيح</string>
+    <string name="action_add_telegram">إضافة مفتاح عبر تيليجرام</string>
+    <string name="title_add_subscription">إضافة مفتاح</string>
+    <string name="add_send_code">أرسل هذا الرمز إلى</string>
+    <string name="add_scan_qr">أو امسح رمز QR بالهاتف</string>
+    <string name="add_enter_on_web">أو أدخله على api.vpn4tv.com</string>
+    <string name="open_telegram_bot">فتح @VPN4TV_Bot</string>
+    <string name="add_waiting">بانتظار بوت تيليجرام…</string>
+    <string name="add_adding">جارٍ إضافة المفتاح…</string>
+    <string name="add_success">تمت إضافة المفتاح!</string>
+    <string name="add_failed">تعذّرت إضافة المفتاح</string>
+    <string name="add_retry_prefix">إعادة المحاولة</string>
+    <string name="add_retry_primary">الخادم الرئيسي</string>
+    <string name="add_retry_mirror">الخادم الاحتياطي</string>
+    <string name="error_no_subscription">لم يُضف أي مفتاح</string>
+    <string name="error_vpn_denied">لم يُمنح إذن VPN</string>
+    <!-- 2026-11 UI guidelines pass -->
+    <string name="action_back">رجوع</string>
+    <string name="unit_bytes">بايت</string>
+    <string name="unit_kb">ك.ب</string>
+    <string name="unit_mb">م.ب</string>
+    <string name="unit_gb">غ.ب</string>
+    <string name="log_filter_all">الكل</string>
+    <string name="log_filter_info">معلومات</string>
+    <string name="log_filter_warn">تحذيرات</string>
+    <string name="log_filter_error">أخطاء</string>
+    <string name="profile_action_select">استخدام هذا المفتاح</string>
+    <string name="profile_action_update">تحديث</string>
+    <string name="profile_action_delete">حذف</string>
+    <string name="profile_delete_title">حذف المفتاح؟</string>
+    <string name="profile_delete_text">ستتم إزالة «%1$s» من هذا الجهاز.</string>
+    <string name="action_copy_code">نسخ الرمز</string>
+    <string name="code_copied">تم نسخ الرمز</string>
+    <string name="action_show_qr">عرض رمز QR لجهاز آخر</string>
+    <string name="action_hide_qr">إخفاء رمز QR</string>
+    <string name="phone_add_hint">أرسل هذا الرمز إلى البوت في تيليجرام. سيظهر المفتاح هنا تلقائيًا.</string>
+    <string name="action_add">إضافة</string>
+    <string name="action_paste_key">لصق المفتاح</string>
+    <string name="unit_ms">م.ث</string>
+    <string name="action_share_logs">مشاركة السجل</string>
+    <string name="action_send_to_support">إرسال إلى الدعم</string>
+    <string name="action_send">إرسال</string>
+    <string name="send_to_support_text">يرسل السجل وحالة الشبكة على هذا الجهاز إلى دعم VPN4TV، بدون المفاتيح أو معرّف التثبيت، ويعرض رمزًا تعطيه لـ @vpn4tv_support.</string>
+    <string name="send_to_support_sending">جارٍ الإرسال…</string>
+    <string name="sent_to_support_title">أُرسل إلى الدعم</string>
+    <string name="support_code_text">رمزك: %1$s. أعطه لـ @vpn4tv_support في تيليجرام.</string>
+    <string name="support_report_saved_title">تم الحفظ، ولم يُرسل بعد</string>
+    <string name="support_report_saved_text">لا يوجد اتصال بالدعم حاليًا. سيُرسل التقرير تلقائيًا عند توفّر الاتصال: أوقف VPN أو انتظر. رمزك: %1$s. أعطه لـ @vpn4tv_support في تيليجرام.</string>
+    <string name="support_report_failed_title">تعذّر الإرسال</string>
+    <string name="support_report_failed_text">تحقّق من اتصال الإنترنت وحاول مجددًا.</string>
+    <!-- Notifications, connection errors and messages (2026-11, Google's Android guidance) -->
+    <string name="notification_channel_vpn">حالة VPN</string>
+    <string name="notification_channel_vpn_desc">يظهر أثناء تشغيل VPN: الحالة والخادم وزر «قطع الاتصال».</string>
+    <string name="notification_connected_server">متصل بـ %1$s</string>
+    <string name="notification_prompt_text">هل تريد عرض حالة VPN وزر «قطع الاتصال» في شريط الإشعارات؟</string>
+    <string name="action_continue">متابعة</string>
+    <string name="action_not_now">ليس الآن</string>
+    <string name="settings_notifications">الإشعارات</string>
+    <string name="setting_notifications_off">الإشعارات متوقفة</string>
+    <string name="setting_notifications_off_desc">لا يعرض شريط الإشعارات حالة VPN ولا زر «قطع الاتصال».</string>
+    <string name="action_allow">سماح</string>
+    <string name="setting_notification_server">الخادم الحالي في الإشعار</string>
+    <string name="setting_notification_server_desc">«متصل بـ …» تحت اسم المفتاح</string>
+    <string name="setting_notification_system">إعدادات الإشعارات</string>
+    <string name="setting_notification_system_desc">الصوت والمظهر وإيقافها، في إعدادات Android</string>
+    <string name="setting_always_on">VPN دائم التشغيل</string>
+    <string name="setting_always_on_desc">إعداد في Android: يشغّل Android اتصال VPN عند بدء تشغيل الجهاز، ويمكن حظر الإنترنت بدونه.</string>
+    <string name="always_on_note">هذا VPN دائم التشغيل: Android هو الذي يشغّله ويوقفه.</string>
+    <string name="always_on_note_lockdown">هذا VPN دائم التشغيل: Android هو الذي يشغّله ويوقفه، ويحظر الإنترنت بدونه.</string>
+    <string name="action_vpn_settings">إعدادات VPN في Android</string>
+    <string name="error_start_failed">تعذّر تشغيل VPN. أعد تشغيل التطبيق؛ وإن لم ينفع ذلك فتواصل مع الدعم.</string>
+    <string name="error_restarting">لم يبدأ VPN، ولذلك يُعاد تشغيل التطبيق. بعدها اتصل مجددًا.</string>
+    <string name="error_system_refused">لم يسمح Android بتشغيل VPN في الخلفية. افتح VPN4TV واتصل مجددًا.</string>
+    <string name="error_no_vpn_permission">فقد VPN4TV إذن VPN، وغالبًا أخذه تطبيق VPN آخر. اتصل مجددًا واسمح بالطلب.</string>
+    <string name="error_empty_key">لم يُعثر على المفتاح أو أنه لا يحتوي على خوادم. حدّثه أو أضفه من جديد.</string>
+    <string name="error_key_download_failed">تعذّر تنزيل المفتاح. تحقّق من اتصال الإنترنت وحاول مجددًا.</string>
+    <string name="error_key_update_failed">تعذّر تحديث المفتاح. تحقّق من اتصال الإنترنت وحاول مجددًا.</string>
+    <string name="error_vpn_revoked">أوقف Android اتصال VPN: شُغّل تطبيق VPN آخر، أو أُوقف VPN من إعدادات Android.</string>
+    <string name="other_vpn_apps">تطبيقات VPN أخرى على هذا الجهاز: %1$s.</string>
+    <string name="error_outline_key_not_fetched">تعذّر الحصول على مفتاح Outline: الموقع الذي يصدره لا يمكن الوصول إليه من شبكتك أو أنه ردّ بخطأ. اطلب من مزوّد المفتاح مفتاحًا عاديًا يبدأ بـ ss://.</string>
+    <string name="error_outline_key_pick_another">تعذّر الحصول على مفتاح Outline للخادم المختار: الموقع الذي يصدره لا يمكن الوصول إليه من شبكتك أو أنه ردّ بخطأ. اتصل مجددًا — سيختار التطبيق الخادم بنفسه (تلقائي) ويحاول الحصول على المفتاح عبره.</string>
+    <string name="action_details">التفاصيل</string>
+    <string name="action_hide_details">إخفاء التفاصيل</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_open_settings">فتح الإعدادات</string>
+    <string name="action_try_again">حاول مجددًا</string>
+    <string name="vpn_denied_tv_text">لا يمكن لـ VPN الاتصال بدونه. اختر «حاول مجددًا» واسمح بالطلب.</string>
+    <string name="no_vpn_dialog_title">لا توجد نافذة VPN الخاصة بالنظام</string>
+    <string name="no_vpn_dialog_text">لا يستطيع Android على هذا الجهاز طلب إذن VPN، ولذلك لا يمكن تشغيل VPN. في وضع البروكسي يعمل VPN4TV كبروكسي SOCKS5 يمكن أن يستخدمه SmartTube وتطبيقات أخرى.</string>
+    <string name="action_enable_proxy_mode">تشغيل وضع البروكسي</string>
+    <!-- Quick Settings tile, launcher shortcuts and the home-screen widget (phones and tablets).
+         Shortcut labels: short ones up to 10 characters, long ones up to 25 (Google's limits). -->
+    <string name="shortcut_connect_long">الاتصال بـ VPN</string>
+    <string name="shortcut_disconnect_long">قطع اتصال VPN</string>
+    <string name="shortcut_servers_long">اختيار خادم</string>
+    <string name="shortcut_new_key">مفتاح جديد</string>
+    <string name="shortcut_new_key_long">إضافة مفتاح جديد</string>
+    <string name="widget_description">حالة VPN وزر للاتصال</string>
+    <string name="widget_no_key">لا يوجد مفتاح</string>
+    <string name="widget_offer">أداة VPN4TV: اتصل بلمسة واحدة من الشاشة الرئيسية.</string>
+    <!-- Wide windows, foldables, TalkBack and the settings groups (2026-11, Google's Android guidance) -->
+    <string name="settings_group_connection">الاتصال</string>
+    <string name="settings_group_routing">التوجيه</string>
+    <string name="settings_group_own_key">مفتاحك الخاص</string>
+    <string name="setting_rate_app">تقييم التطبيق</string>
+    <string name="rate_offer_title">قيّم VPN4TV</string>
+    <string name="rate_offer_text">تقييمك على Google Play يساعد الآخرين في العثور على التطبيق. ستُفتح صفحته في Google Play.</string>
+    <string name="action_rate">تقييم</string>
+    <string name="action_never_ask">عدم السؤال مجددًا</string>
+    <string name="setting_bypass_lan_proxy">في وضع البروكسي تعمل الشبكة المحلية خارج VPN على أي حال</string>
+    <string name="setting_all_through_vpn_on">كل حركة البيانات تمرّ عبر VPN</string>
+    <string name="setting_all_through_vpn_off">المواقع الروسية والبنوك و Gosuslugi تمرّ مباشرةً</string>
+    <plurals name="per_app_bypass_count">
+        <item quantity="zero">%d تطبيق خارج VPN</item>
+        <item quantity="one">تطبيق واحد خارج VPN</item>
+        <item quantity="two">تطبيقان خارج VPN</item>
+        <item quantity="few">%d تطبيقات خارج VPN</item>
+        <item quantity="many">%d تطبيقًا خارج VPN</item>
+        <item quantity="other">%d تطبيق خارج VPN</item>
+    </plurals>
+    <plurals name="per_app_only_count">
+        <item quantity="zero">%d تطبيق فقط يستخدم VPN</item>
+        <item quantity="one">تطبيق واحد فقط يستخدم VPN</item>
+        <item quantity="two">تطبيقان فقط يستخدمان VPN</item>
+        <item quantity="few">%d تطبيقات فقط تستخدم VPN</item>
+        <item quantity="many">%d تطبيقًا فقط تستخدم VPN</item>
+        <item quantity="other">%d تطبيق فقط يستخدم VPN</item>
+    </plurals>
+    <string name="settings_pick_detail">اختر إعدادًا</string>
+    <string name="action_update_key_named">تحديث المفتاح «%1$s»</string>
+    <string name="action_delete_key_named">حذف المفتاح «%1$s»</string>
+    <string name="qr_bot_link">رمز QR يحتوي على رابط البوت</string>
+    <string name="qr_import_page">رمز QR يحتوي على رابط صفحة الاستيراد</string>
+    <!-- TV: no browser and no Telegram link (Google's TV-WB), TalkBack labels of actions -->
+    <string name="about_telegram_channel">قناة تيليجرام</string>
+    <string name="about_telegram_on_phone">افتحها على هاتفك: امسح رمز QR أو ابحث عن القناة في تيليجرام</string>
+    <string name="about_telegram_qr">رمز QR يحتوي على رابط قناة تيليجرام</string>
+    <string name="install_broken_no_play">لم يُفتح Google Play. افتح Google Play على هذا التلفزيون، وابحث عن VPN4TV وأعد تثبيته.</string>
+    <string name="a11y_connect_vpn">الاتصال بـ VPN</string>
+    <string name="a11y_disconnect_vpn">قطع اتصال VPN</string>
+    <string name="a11y_choose_server">اختيار خادم</string>
+    <!-- Android TV home screen: the "Quick connect" channel (not the app's name, Google's TV checklist) -->
+    <string name="channel_quick_connect">اتصال سريع</string>
+    <string name="channel_auto">تلقائي (الأفضل)</string>
+    <string name="channel_auto_desc">أسرع خادم في مفتاحك</string>
+    <string name="channel_server">الخادم %1$s</string>
+    <string name="channel_server_desc">أحد خوادم مفتاحك</string>
+    <!-- Google Play Billing (5.8.0): the key bought in Play outside Russia and India -->
+    <string name="play_buy_title">الشراء من Google Play</string>
+    <string name="play_term_week">أسبوع</string>
+    <string name="play_term_month">شهر</string>
+    <string name="play_term_half_year">6 أشهر</string>
+    <string name="play_term_year">سنة</string>
+    <string name="play_term_other">اشتراك</string>
+    <plurals name="play_devices">
+        <item quantity="zero">%d جهاز</item>
+        <item quantity="one">جهاز واحد</item>
+        <item quantity="two">جهازان</item>
+        <item quantity="few">%d أجهزة</item>
+        <item quantity="many">%d جهازًا</item>
+        <item quantity="other">%d جهاز</item>
+    </plurals>
+    <plurals name="play_trial_then">
+        <item quantity="zero">%d يوم مجانًا أولًا</item>
+        <item quantity="one">يوم واحد مجانًا أولًا</item>
+        <item quantity="two">يومان مجانًا أولًا</item>
+        <item quantity="few">%d أيام مجانًا أولًا</item>
+        <item quantity="many">%d يومًا مجانًا أولًا</item>
+        <item quantity="other">%d يوم مجانًا أولًا</item>
+    </plurals>
+    <string name="play_renews">يتجدّد الاشتراك تلقائيًا إلى أن تلغيه في Google Play. تُمنح الفترة التجريبية المجانية مرة واحدة لكل حساب Google.</string>
+    <string name="play_unavailable">الشراء من Google Play غير متاح حاليًا: %1$s</string>
+    <string name="play_pending">ما زالت عملية الدفع قيد المعالجة. سيظهر المفتاح عندما يؤكدها Google.</string>
+    <string name="play_setup_telegram">الإعداد بسهولة عبر تيليجرام</string>
+    <string name="play_order_number">رقم الطلب: %1$s</string>
+    <string name="play_manage">إدارة الاشتراك في Google Play</string>
+    <string name="link_add_key">شراء أو إضافة مفتاح ←</string>
+    <string name="title_buy_or_add_key">شراء أو إضافة مفتاح</string>
+    <string name="play_change_plan_hint">لديك اشتراك بالفعل. الخطة التي تختارها تحلّ محلّه، ويُحتسب لك الوقت المتبقي.</string>
+    <string name="play_already_owned">هذه الخطة موجودة بالفعل على حساب Google الخاص بك.</string>
+</resources>
