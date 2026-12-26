@@ -48,6 +48,9 @@ enum class AppMessage(@StringRes val text: Int, @StringRes val action: Int? = nu
     ImportTooLarge(R.string.error_import_too_large, long = true),
     CodeCopied(R.string.code_copied),
 
+    /** The core refused one server of the key and the VPN started without it (bg/OutboundSkip). */
+    ServerLeftOut(R.string.server_left_out, long = true),
+
     /** The list of apps left as «only the chosen» with nothing chosen: its switch went off (PerAppProxyScreen). */
     PerAppNothingChosen(R.string.per_app_nothing_chosen, long = true),
 

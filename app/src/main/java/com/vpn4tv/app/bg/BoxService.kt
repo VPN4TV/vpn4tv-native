@@ -136,6 +136,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         @Volatile
         var fakeDnsAutoDisabled = false
 
+        /** The servers the core refused in this session and the starts went on without (OutboundSkip); a fresh start forgets them. */
+        @Volatile
+        var skippedServers: Set<String> = emptySet()
+
         /** The DNS servers the core was last started with, in words (injectProbedDns); null before a start. */
         @Volatile
         var dnsInUse: String? = null
@@ -379,6 +383,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             // (The auto-disable reload goes through serviceReload, not
             // startService, so it does not clear the flag it just set.)
             fakeDnsAutoDisabled = false
+            // The mark in a report's first line is about this session; until 5.8.5 it was written once and stayed
+            // «true» for good, long after the check that set it (reports 29LH9W and KV2W9S, 2026-12-26).
+            Application.application.getSharedPreferences("session", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("fakeDns_auto_disabled", false).apply()
             OutsideVpnGuard.ownerLookupBroken = false
             RussiaDirectRuntime.newSession()
 
@@ -444,6 +452,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 outlineOutcomes = emptyList()
                 bridgeSession++
             }
+            // A provider may have mended its key since: every server gets its chance again.
+            skippedServers = emptySet()
             markStage("bridges")
             syncBridges(profile.typed.path)?.let { error ->
                 stopAndAlert(Alert.CreateService, error)
@@ -998,10 +1008,27 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     /** The core started or reloaded with [config]; [WifiRules] follows it first. */
     private fun startCore(config: String) {
-        WifiRules.inConfig = WifiRules.inText(config)
-        BridgeCheck.ports = BridgeCheck.portsOf(config)
-        lastConfig = config
-        commandServer.startOrReloadService(config, overrideOptions())
+        // Without the servers the core refused earlier in this session (OutboundSkip): a reload generates them anew.
+        var attempt = OutboundSkip.withoutTags(config, skippedServers)
+        while (true) {
+            WifiRules.inConfig = WifiRules.inText(attempt)
+            BridgeCheck.ports = BridgeCheck.portsOf(attempt)
+            lastConfig = attempt
+            try {
+                commandServer.startOrReloadService(attempt, overrideOptions())
+                break
+            } catch (e: Exception) {
+                // One server the core cannot set up used to end the whole start (report 3UAWQN): once more without it.
+                val index = OutboundSkip.failedIndex(e.message) ?: throw e
+                if (skippedServers.size >= OutboundSkip.MAX) throw e
+                val next = OutboundSkip.without(attempt, index) ?: throw e
+                skippedServers = skippedServers + next.tag
+                Log.w(TAG, "the core refused one server, starting without it: ${OutboundSkip.reason(e.message)}")
+                SupportNotes.add("server left out: ${next.tag}: ${OutboundSkip.reason(e.message)}")
+                com.vpn4tv.app.ui.AppMessages.post(com.vpn4tv.app.ui.AppMessage.ServerLeftOut)
+                attempt = next.config
+            }
+        }
     }
 
     /** Per-app routing for the tun, the same for a start, a reload and their retries. */

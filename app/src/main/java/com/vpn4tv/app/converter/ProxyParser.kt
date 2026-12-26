@@ -114,7 +114,31 @@ object ProxyParser {
         return false
     }
 
-    fun parse(line: String): ProxyConfig? = parse0(line)?.takeIf { knownFingerprint(it) }
+    /**
+     * A REALITY key the core and Xray take: the public key is 32 bytes in URL-safe base64 without padding (43
+     * characters), the short id is hex of at most 8 bytes. The core refuses anything else when it sets the server
+     * up, and a start is all or nothing: one such server left the whole key dead («initialize outbound[3]:
+     * invalid public_key», report 3UAWQN, 2026-12-25: another provider's placeholder entry with an empty key).
+     * A short id longer than 16 characters is worse than refused: the core writes it into 8 bytes.
+     */
+    internal fun usableRealityKey(publicKey: String, shortId: String): Boolean =
+        publicKey.length == 43 && publicKey.all { it in BASE64_URL } && SHORT_ID.matches(shortId)
+
+    private const val BASE64_URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    private val SHORT_ID = Regex("^([0-9a-fA-F]{2}){0,8}$")
+
+    /** Whether [proxy]'s REALITY settings, its own or its Xray bridge's, are ones a start survives ([usableRealityKey]). */
+    internal fun usableReality(proxy: ProxyConfig): Boolean {
+        val own = proxy.outbound.optJSONObject("tls")?.optJSONObject("reality")?.takeIf { it.optBoolean("enabled") }
+        val bridged = proxy.xrayOutbound?.optJSONObject("streamSettings")
+            ?.takeIf { it.optString("security") == "reality" }?.optJSONObject("realitySettings")
+        val usable = (own == null || usableRealityKey(own.optString("public_key"), own.optString("short_id"))) &&
+            (bridged == null || usableRealityKey(bridged.optString("publicKey"), bridged.optString("shortId")))
+        if (!usable) android.util.Log.w("ProxyParser", "Skipping '${proxy.tag}': its REALITY key or short id is not one the core takes")
+        return usable
+    }
+
+    fun parse(line: String): ProxyConfig? = parse0(line)?.takeIf { knownFingerprint(it) && usableReality(it) }
 
     private fun parse0(line: String): ProxyConfig? {
         val trimmed = line.trim()
@@ -268,7 +292,8 @@ object ProxyParser {
         return if (decoded.contains("://") || decoded.startsWith("{")) decoded else null
     }
 
-    fun parseSubscription(content: String): List<ProxyConfig> = parseSubscription0(content).filter { knownFingerprint(it) }
+    fun parseSubscription(content: String): List<ProxyConfig> =
+        parseSubscription0(content).filter { knownFingerprint(it) && usableReality(it) }
 
     private fun parseSubscription0(content: String): List<ProxyConfig> {
         // Our own link carries the real payload; everything below works on that.

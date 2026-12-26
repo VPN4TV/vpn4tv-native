@@ -130,6 +130,7 @@
     <string name="title_per_app_proxy">Per-app proxy</string>
     <string name="setting_per_app_enabled">Custom app list</string>
     <string name="per_app_nothing_chosen">Custom app list turned off: no app is chosen for «Include»</string>
+    <string name="server_left_out">One server of the key was left out: there is an error in it. The others work</string>
     <string name="setting_disabled">Disabled</string>
     <string name="mode_exclude">Exclude</string>
     <string name="mode_include">Include</string>
