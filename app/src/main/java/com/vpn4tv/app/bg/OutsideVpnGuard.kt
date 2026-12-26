@@ -135,7 +135,7 @@ object OutsideVpnGuard {
     }
 
     private fun rule(): JSONObject? {
-        val perApp = Settings.perAppProxyEnabled
+        val perApp = Settings.perAppProxyActive()
         if (perApp && Settings.getEffectivePerAppProxyMode() == Settings.PER_APP_PROXY_INCLUDE) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (ownerLookupBroken) return null

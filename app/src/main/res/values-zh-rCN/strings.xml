@@ -136,6 +136,7 @@
     <string name="session_traffic">本次会话</string>
     <string name="title_per_app_proxy">分应用代理</string>
     <string name="setting_per_app_enabled">自定义应用列表</string>
+    <string name="per_app_nothing_chosen">“自定义应用列表”已关闭：“仅所选”模式下未选择任何应用</string>
     <string name="setting_disabled">已停用</string>
     <string name="mode_exclude">排除</string>
     <string name="mode_include">仅所选</string>

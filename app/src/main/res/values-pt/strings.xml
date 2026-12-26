@@ -128,6 +128,7 @@
     <string name="session_traffic">Sessão</string>
     <string name="title_per_app_proxy">Proxy por app</string>
     <string name="setting_per_app_enabled">Lista de apps personalizada</string>
+    <string name="per_app_nothing_chosen">«Lista de apps personalizada» foi desativada: nenhum app escolhido para «Incluir»</string>
     <string name="setting_disabled">Desativado</string>
     <string name="mode_exclude">Excluir</string>
     <string name="mode_include">Incluir</string>

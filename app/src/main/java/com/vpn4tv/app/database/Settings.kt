@@ -223,6 +223,13 @@ object Settings {
         perAppProxyList
     }
 
+    /** The list shapes the tunnel: on, and not «only the chosen» with nothing chosen (bg/PerAppMode). */
+    fun perAppProxyActive(): Boolean = com.vpn4tv.app.bg.PerAppMode.runs(
+        enabled = perAppProxyEnabled,
+        onlyChosen = getEffectivePerAppProxyMode() == PER_APP_PROXY_INCLUDE,
+        chosen = getEffectivePerAppProxyList().count { it != com.vpn4tv.app.Application.application.packageName },
+    )
+
     var allowBypass by dataStore.boolean(SettingsKey.ALLOW_BYPASS) { false }
 
     /**

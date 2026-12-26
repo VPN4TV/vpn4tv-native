@@ -127,6 +127,7 @@
     <string name="session_traffic">Сесія</string>
     <string name="title_per_app_proxy">Проксі за застосунками</string>
     <string name="setting_per_app_enabled">Свій список застосунків</string>
+    <string name="per_app_nothing_chosen">«Свій список застосунків» вимкнено: у режимі «Лише вибрані» не вибрано жодного застосунку</string>
     <string name="setting_disabled">Вимкнено</string>
     <string name="mode_exclude">Виключити</string>
     <string name="mode_include">Лише вибрані</string>

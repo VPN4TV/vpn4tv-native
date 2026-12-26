@@ -65,6 +65,13 @@ fun PerAppProxyScreen(onBack: (() -> Unit)?) {
     var isLoading by remember { mutableStateOf(true) }
 
     fun save() {
+        // «Only the chosen» with nothing chosen would carry this app alone: the switch goes off, and says so.
+        val nothingChosen = enabled && mode == Settings.PER_APP_PROXY_INCLUDE &&
+            selectedApps.none { it != context.packageName }
+        if (nothingChosen) {
+            enabled = false
+            AppMessages.post(AppMessage.PerAppNothingChosen)
+        }
         val changed = enabled != Settings.perAppProxyEnabled ||
             mode != Settings.perAppProxyMode ||
             selectedApps != Settings.perAppProxyList

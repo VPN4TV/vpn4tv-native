@@ -173,6 +173,7 @@
     <string name="session_traffic">Сессия</string>
     <string name="title_per_app_proxy">Прокси по приложениям</string>
     <string name="setting_per_app_enabled">Свой список приложений</string>
+    <string name="per_app_nothing_chosen">«Свой список приложений» выключен: в режиме «Только выбранные» не выбрано ни одного приложения</string>
     <string name="setting_disabled">Отключено</string>
     <string name="mode_exclude">Исключить</string>
     <string name="mode_include">Только выбранные</string>

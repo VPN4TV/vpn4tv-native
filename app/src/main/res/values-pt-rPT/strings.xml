@@ -31,6 +31,7 @@
     <string name="lan_import_no_network">Sem rede local. Ligue a TV ao Wi-Fi ou à Ethernet e tente de novo.</string>
     <string name="lan_import_done">Chave adicionada — verifique na TV</string>
     <string name="proxy_mode_card_hint">Configure o SmartTube ou outra app para usar o proxy SOCKS5 em 127.0.0.1:12334</string>
+    <string name="per_app_nothing_chosen">«Lista de apps personalizada» foi desativada: nenhuma app escolhida para «Incluir»</string>
     <string name="mode_exclude_desc">As apps selecionadas ficam fora da VPN (tudo o resto passa pela VPN)</string>
     <string name="mode_include_desc">Só as apps selecionadas usam a VPN (tudo o resto vai direto)</string>
     <string name="error_install_broken">Um componente da app não carregou — a instalação está danificada. Reinstale pelo Google Play.</string>

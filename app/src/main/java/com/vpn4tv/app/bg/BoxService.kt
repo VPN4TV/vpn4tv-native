@@ -1003,7 +1003,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     /** Per-app routing for the tun, the same for a start, a reload and their retries. */
     private fun overrideOptions() = OverrideOptions().apply {
         autoRedirect = Settings.autoRedirect
-        if (Settings.perAppProxyEnabled) {
+        if (Settings.perAppProxyActive()) {
             val appList = Settings.getEffectivePerAppProxyList()
             if (Settings.getEffectivePerAppProxyMode() == Settings.PER_APP_PROXY_INCLUDE) {
                 includePackage =

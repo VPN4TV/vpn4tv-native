@@ -265,6 +265,9 @@ object SupportReport {
         line {
             val perApp = if (!Settings.perAppProxyEnabled) {
                 "off"
+            } else if (!Settings.perAppProxyActive()) {
+                // «Only the chosen» with nothing chosen: the tunnel takes everything (bg/PerAppMode).
+                "off(include, nothing chosen)"
             } else {
                 val mode = if (Settings.getEffectivePerAppProxyMode() == Settings.PER_APP_PROXY_INCLUDE) "include" else "exclude"
                 "$mode(${Settings.getEffectivePerAppProxyList().size})"

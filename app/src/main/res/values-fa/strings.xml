@@ -136,6 +136,7 @@
     <string name="session_traffic">نشست</string>
     <string name="title_per_app_proxy">پروکسی برای هر برنامه</string>
     <string name="setting_per_app_enabled">فهرست دلخواه برنامه‌ها</string>
+    <string name="per_app_nothing_chosen">«فهرست دلخواه برنامه‌ها» خاموش شد: برای «فقط انتخاب‌شده‌ها» هیچ برنامه‌ای انتخاب نشده است</string>
     <string name="setting_disabled">غیرفعال</string>
     <string name="mode_exclude">مستثنا کردن</string>
     <string name="mode_include">فقط انتخاب‌شده‌ها</string>

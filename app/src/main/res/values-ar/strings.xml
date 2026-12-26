@@ -127,6 +127,7 @@
     <string name="session_traffic">الجلسة</string>
     <string name="title_per_app_proxy">بروكسي لكل تطبيق</string>
     <string name="setting_per_app_enabled">قائمة تطبيقات مخصّصة</string>
+    <string name="per_app_nothing_chosen">تم إيقاف «قائمة تطبيقات مخصّصة»: لم يُختَر أي تطبيق لوضع «تضمين»</string>
     <string name="setting_disabled">معطّل</string>
     <string name="mode_exclude">استثناء</string>
     <string name="mode_include">تضمين</string>

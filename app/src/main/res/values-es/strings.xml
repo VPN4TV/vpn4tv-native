@@ -105,6 +105,7 @@
     <string name="session_traffic">Sesión</string>
     <string name="title_per_app_proxy">Proxy por app</string>
     <string name="setting_per_app_enabled">Lista de apps personalizada</string>
+    <string name="per_app_nothing_chosen">«Lista de apps personalizada» se desactivó: no hay ninguna app elegida para «Solo las elegidas»</string>
     <string name="setting_disabled">Desactivado</string>
     <string name="mode_exclude">Excluir</string>
     <string name="mode_include">Solo las elegidas</string>

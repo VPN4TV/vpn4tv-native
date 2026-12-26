@@ -136,6 +136,7 @@
     <string name="session_traffic">本次工作階段</string>
     <string name="title_per_app_proxy">個別應用程式代理</string>
     <string name="setting_per_app_enabled">自訂應用程式清單</string>
+    <string name="per_app_nothing_chosen">「自訂應用程式清單」已關閉：「僅所選」模式下未選擇任何應用程式</string>
     <string name="setting_disabled">已停用</string>
     <string name="mode_exclude">排除</string>
     <string name="mode_include">僅所選</string>
