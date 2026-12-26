@@ -86,6 +86,10 @@ object DnsProviders {
     val dohProbeCandidates: List<String> =
         PROVIDERS.flatMap { it.dohUrls }
 
+    /** Every host of the registry, DoH and plain: what a report may print as it is. */
+    val knownHosts: Set<String> =
+        PROVIDERS.flatMap { p -> (p.dohUrls + p.jsonUrls).map { it.removePrefix("https://").substringBefore("/") } + p.udpIps }.toSet()
+
     /** Plain-UDP fallback IPs for the startup probe, preference order. */
     val udpCandidates: List<String> =
         PROVIDERS.flatMap { it.udpIps }

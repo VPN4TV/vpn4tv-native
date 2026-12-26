@@ -35,6 +35,10 @@ object DnsProber {
         val dohWorks: Boolean,
         /** An IP whose DoH answered this probe, for dns-direct (see [dohCapableIp]); null: none did. */
         val dohIp: String? = null,
+        /** A plain server answered; false: [udpServer] is the default nobody answered for. */
+        val udpAnswered: Boolean = true,
+        /** When the probe ended (wall clock, ms); 0: not kept. */
+        val at: Long = 0,
     )
 
     /** What the DoH probe settled on: the first endpoint that answered, and an IP-hosted one for dns-direct. */
@@ -95,7 +99,10 @@ object DnsProber {
 
         val doh = bestDoh ?: "https://8.8.8.8/dns-query"
         val udp = bestUdp ?: "8.8.8.8"
-        result = DnsResult(dohUrl = doh, udpServer = udp, dohWorks = bestDoh != null, dohIp = choice.ip)
+        result = DnsResult(
+            dohUrl = doh, udpServer = udp, dohWorks = bestDoh != null, dohIp = choice.ip,
+            udpAnswered = bestUdp != null, at = System.currentTimeMillis(),
+        )
 
         val elapsed = System.currentTimeMillis() - startMs
         Log.i(TAG, "probe done in ${elapsed}ms: doh=$doh (works=${bestDoh != null}) doh-ip=${choice.ip} udp=$udp (answered=${bestUdp != null})")
@@ -170,6 +177,60 @@ object DnsProber {
     fun isDnsAnswer(query: ByteArray, reply: ByteArray, length: Int): Boolean =
         length >= 12 && reply[0] == query[0] && reply[1] == query[1] &&
             (reply[2].toInt() and 0x80) != 0 && (reply[3].toInt() and 0x0f) !in setOf(1, 2)
+
+    /**
+     * The probe's outcome for "Send to support": what answered from this network when the process started, and
+     * how long ago. A probe made with no network yet finds nothing and is kept until the process ends
+     * (report 3HMEZK, 2026-12-26: five hours).
+     */
+    internal fun describe(result: DnsResult?, now: Long): String {
+        if (result == null) return "probe not finished"
+        val doh = if (result.dohWorks) hostWords(result.dohUrl.removePrefix("https://").substringBefore("/")) else "none"
+        val plain = if (result.udpAnswered) hostWords(result.udpServer) else "none"
+        val minutes = ((now - result.at).coerceAtLeast(0) / 60_000).toInt()
+        val age = when {
+            result.at <= 0L -> ""
+            minutes < 1 -> " under a minute ago"
+            minutes < 60 -> " $minutes min ago"
+            else -> " ${minutes / 60} h ${minutes % 60} min ago"
+        }
+        return "probe$age: doh $doh, doh by address ${result.dohIp ?: "none"}, plain $plain"
+    }
+
+    /**
+     * The config's DNS [servers] before a start: dns-direct, asked past the tunnel, becomes what the probe found
+     * to work on this network (DoH by address, else the plain server that answered); with no [result] yet the
+     * config's own stays. dns-remote is never touched (see BoxService.injectProbedDns for why). Returns both in
+     * words for "Send to support", null when the config names neither.
+     */
+    internal fun applyTo(servers: org.json.JSONArray, result: DnsResult?): String? {
+        val words = mutableListOf<String>()
+        for (i in 0 until servers.length()) {
+            val server = servers.optJSONObject(i) ?: continue
+            when (server.optString("tag", "")) {
+                "dns-remote" -> words += "through the tunnel " + serverWords(server.optString("type"), server.optString("server"))
+                "dns-direct" -> {
+                    if (result != null) {
+                        // DoH before plain UDP: the filters on the way read plain queries name by name.
+                        if (result.dohIp != null) {
+                            server.put("type", "https").put("server", result.dohIp).put("path", "/dns-query")
+                        } else {
+                            server.put("type", "udp").put("server", result.udpServer)
+                            server.remove("path")
+                        }
+                    }
+                    words += "past the tunnel " + serverWords(server.optString("type"), server.optString("server"))
+                }
+            }
+        }
+        return words.joinToString("; ").ifEmpty { null }
+    }
+
+    /** One DNS server of the running config in words: its kind and, for a public resolver, its host. */
+    internal fun serverWords(type: String, server: String): String = "${type.ifEmpty { "?" }} ${hostWords(server)}"
+
+    /** A public resolver's host as it is; a server a subscription names itself is not printed. */
+    private fun hostWords(host: String): String = if (host in DnsProviders.knownHosts) host else "(its own)"
 
     /** Extract the server host from a DoH URL for sing-box config. */
     fun dohServer(): String {

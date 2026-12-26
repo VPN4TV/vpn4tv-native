@@ -283,6 +283,12 @@ object SupportReport {
             // The mode only: the name of a private DNS server can be a personal one.
             "private dns: ${android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode") ?: "not set"}"
         }
+        // Which DNS the core asks, and what the start-up probe found: a probe made without a network used to
+        // leave plain DNS through the tunnel for hours, and the report could not say so (3HMEZK, 2026-12-26).
+        line {
+            "dns: ${BoxService.dnsInUse ?: "no start in this process"}; " +
+                DnsProber.describe(DnsProber.result, System.currentTimeMillis())
+        }
         // How the app's process ended before, by Android's record: who ended the VPN (reports M96RJ5 and LS39HL,
         // 2026-12-03: TCL's guard, which the report could not name).
         try {

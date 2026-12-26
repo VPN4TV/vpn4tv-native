@@ -136,6 +136,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         @Volatile
         var fakeDnsAutoDisabled = false
 
+        /** The DNS servers the core was last started with, in words (injectProbedDns); null before a start. */
+        @Volatile
+        var dnsInUse: String? = null
+
         /** The config the core was last given in this process (a start, a reload, a retry), for the report. */
         @Volatile
         var lastConfig: String? = null
@@ -1945,69 +1949,30 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     }
 
     /**
-     * Replace the DNS servers in the config with the ones that
-     * [DnsProber] found to actually work on this ISP. If DnsProber
-     * hasn't finished yet (unlikely — it runs at app start), keep the
-     * config's original servers.
+     * dns-direct, the server asked past the tunnel, becomes the one that [DnsProber] found to work on this
+     * network. If the probe has not finished (unlikely: it runs at app start), the config's own stays.
+     *
+     * dns-remote is NOT touched: it goes through the tunnel and comes out at the VPN server, where the DoH
+     * of the config answers whatever the user's own network blocks. Until 5.8.4 it followed the probe too,
+     * and a probe that found no DoH (an app started with no network yet) left it on plain DNS over TCP to the
+     * first plain server that answered, Quad9, for as long as the process lived. Quad9 limits such queries by
+     * source address, and through the tunnel that address is the VPN server's, shared by all its users: the
+     * names of UDP flows stopped resolving («dns: lookup failed … read response: EOF», report 3HMEZK,
+     * 2026-12-26: 84 % of plain TCP queries to 9.9.9.9 from a node went unanswered, none of those to 8.8.8.8),
+     * so QUIC video did not load while the delay test and pages over TCP were fine.
      */
     private fun injectProbedDns(jsonText: String): String {
+        val root = org.json.JSONObject(jsonText)
+        val servers = root.optJSONObject("dns")?.optJSONArray("servers") ?: return jsonText
         val probed = com.vpn4tv.app.utils.DnsProber.result
         if (probed == null) {
             Log.w(TAG, "DNS probe not ready yet, keeping config defaults")
-            return jsonText
+        } else {
+            Log.i(TAG, "DNS probe result: doh=${probed.dohUrl} udp=${probed.udpServer} doh-ip=${probed.dohIp}")
         }
-        Log.i(TAG, "DNS probe result: doh=${probed.dohUrl} udp=${probed.udpServer}")
-        val root = org.json.JSONObject(jsonText)
-        val dns = root.optJSONObject("dns") ?: return jsonText
-        val servers = dns.optJSONArray("servers") ?: return jsonText
-        // dns-remote goes through the tunnel; where it can go through one of
-        // our bridges or a server that carries no UDP (naive), the fallback
-        // asks the same server over TCP instead of UDP
-        // (ConfigGenerator.dnsOverTcp).
-        val remoteOverTcp = com.vpn4tv.app.converter.ConfigGenerator.dnsOverTcp(root)
-
-        for (i in 0 until servers.length()) {
-            val server = servers.getJSONObject(i)
-            val tag = server.optString("tag", "")
-            when (tag) {
-                "dns-remote" -> {
-                    // DoH server that goes through the VPN tunnel. Same
-                    // rule as dns-direct — prefer DoH, fall back to UDP
-                    // only if nothing in the DoH chain was reachable.
-                    if (com.vpn4tv.app.utils.DnsProber.dohWorks()) {
-                        val dohHost = com.vpn4tv.app.utils.DnsProber.dohServer()
-                        server.put("type", "https")
-                        server.put("server", dohHost)
-                        Log.i(TAG, "DNS: dns-remote → https $dohHost (probed)")
-                    } else {
-                        val udp = com.vpn4tv.app.utils.DnsProber.udpServer()
-                        val type = if (remoteOverTcp) "tcp" else "udp"
-                        server.put("type", type)
-                        server.put("server", udp)
-                        Log.i(TAG, "DNS: dns-remote → $type $udp (DoH unavailable, fallback)")
-                    }
-                }
-                "dns-direct" -> {
-                    // Prefer DoH over plain UDP: Russian TSPU per-domain-filters
-                    // UDP DNS (narva.a4e.ar "empty result" cluster on vc50307).
-                    // DoH inside TLS hides the queried name. Fall back to UDP
-                    // only if no DoH endpoint was reachable during probe.
-                    val dohIp = com.vpn4tv.app.utils.DnsProber.dohCapableIp()
-                    if (dohIp != null) {
-                        server.put("type", "https")
-                        server.put("server", dohIp)
-                        server.put("path", "/dns-query")
-                        Log.i(TAG, "DNS: dns-direct → https $dohIp/dns-query (probed)")
-                    } else {
-                        val udp = com.vpn4tv.app.utils.DnsProber.udpServer()
-                        server.put("type", "udp")
-                        server.put("server", udp)
-                        Log.i(TAG, "DNS: dns-direct → udp $udp (DoH unavailable, fallback)")
-                    }
-                }
-            }
-        }
-
+        // The words are for "Send to support": what the core is given, whichever branch ran.
+        dnsInUse = com.vpn4tv.app.utils.DnsProber.applyTo(servers, probed)
+        Log.i(TAG, "DNS: $dnsInUse")
         return root.toString()
     }
 
