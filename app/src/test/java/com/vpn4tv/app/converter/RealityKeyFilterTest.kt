@@ -60,4 +60,40 @@ class RealityKeyFilterTest {
             JSONObject().put("security", "reality").put("realitySettings", JSONObject().put("publicKey", "").put("shortId", ""))))
         assertFalse(ProxyParser.usableReality(bridged))
     }
+
+    // Xray's REALITY settings as another provider's config writes them.
+    private fun realitySettings(vararg keys: Pair<String, Any?>) = JSONObject().put("serverName", "example.com")
+        .put("fingerprint", "chrome").put("shortId", "ab12").apply { keys.forEach { (name, value) -> put(name, value ?: JSONObject.NULL) } }
+
+    private fun bridged(settings: JSONObject) = ProxyConfig("X", "vless", "192.0.2.1", 443, JSONObject(),
+        xrayOutbound = JSONObject().put("streamSettings", JSONObject().put("network", "xhttp").put("security", "reality")
+            .put("realitySettings", settings)))
+
+    @Test
+    fun `an xhttp server whose key is written under Xray's newer name stays`() {
+        // 5.8.6 knew «publicKey» only and dropped such servers, which had worked in 5.8.5.
+        assertTrue(ProxyParser.usableReality(bridged(realitySettings("password" to key))))
+        assertTrue(ProxyParser.usableReality(bridged(realitySettings("publicKey" to key))))
+        assertTrue(ProxyParser.usableReality(bridged(realitySettings("publicKey" to key, "password" to ""))))
+        assertTrue(ProxyParser.usableReality(bridged(realitySettings("publicKey" to key, "password" to null))))
+        assertFalse("neither name", ProxyParser.usableReality(bridged(realitySettings())))
+        assertFalse("the name that wins has no key", ProxyParser.usableReality(bridged(realitySettings("publicKey" to key, "password" to "short"))))
+    }
+
+    @Test
+    fun `a server the core dials itself gets its key from either name`() {
+        fun publicKey(settings: JSONObject): String? {
+            val outbound = JSONObject().put("tag", "S").put("protocol", "vless")
+                .put("settings", JSONObject().put("vnext", org.json.JSONArray().put(JSONObject().put("address", "192.0.2.10").put("port", 443)
+                    .put("users", org.json.JSONArray().put(JSONObject().put("id", "11111111-2222-3333-4444-555555555555"))))))
+                .put("streamSettings", JSONObject().put("network", "tcp").put("security", "reality").put("realitySettings", settings))
+            return ProxyParser.parseSubscription(JSONObject().put("outbounds", org.json.JSONArray().put(outbound)).toString())
+                .singleOrNull()?.outbound?.getJSONObject("tls")?.getJSONObject("reality")?.getString("public_key")
+        }
+        val other = "A" + key.drop(1)
+        assertEquals(key, publicKey(realitySettings("password" to key)))
+        assertEquals(key, publicKey(realitySettings("publicKey" to key)))
+        assertEquals("password wins, as in Xray", key, publicKey(realitySettings("publicKey" to other, "password" to key)))
+        assertEquals(null, publicKey(realitySettings()))
+    }
 }

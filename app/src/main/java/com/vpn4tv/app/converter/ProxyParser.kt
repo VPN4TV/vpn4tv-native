@@ -127,13 +127,23 @@ object ProxyParser {
     private const val BASE64_URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
     private val SHORT_ID = Regex("^([0-9a-fA-F]{2}){0,8}$")
 
+    /**
+     * The server's public key in Xray's REALITY settings. «password» is Xray's newer name for it and wins over
+     * «publicKey», as in Xray itself (REALITYConfig.Build): other providers' configs carry either. 5.8.6 looked at
+     * «publicKey» only, and its filter dropped xhttp servers that had worked.
+     */
+    internal fun xrayRealityPublicKey(settings: JSONObject): String =
+        listOf("password", "publicKey").firstNotNullOfOrNull { name ->
+            if (settings.isNull(name)) null else settings.optString(name).ifEmpty { null }
+        }.orEmpty()
+
     /** Whether [proxy]'s REALITY settings, its own or its Xray bridge's, are ones a start survives ([usableRealityKey]). */
     internal fun usableReality(proxy: ProxyConfig): Boolean {
         val own = proxy.outbound.optJSONObject("tls")?.optJSONObject("reality")?.takeIf { it.optBoolean("enabled") }
         val bridged = proxy.xrayOutbound?.optJSONObject("streamSettings")
             ?.takeIf { it.optString("security") == "reality" }?.optJSONObject("realitySettings")
         val usable = (own == null || usableRealityKey(own.optString("public_key"), own.optString("short_id"))) &&
-            (bridged == null || usableRealityKey(bridged.optString("publicKey"), bridged.optString("shortId")))
+            (bridged == null || usableRealityKey(xrayRealityPublicKey(bridged), bridged.optString("shortId")))
         if (!usable) android.util.Log.w("ProxyParser", "Skipping '${proxy.tag}': its REALITY key or short id is not one the core takes")
         return usable
     }
@@ -1352,7 +1362,7 @@ object ProxyParser {
                     put("server_name", reality.optString("serverName", ""))
                     put("reality", JSONObject().apply {
                         put("enabled", true)
-                        put("public_key", reality.optString("publicKey", ""))
+                        put("public_key", xrayRealityPublicKey(reality))
                         put("short_id", reality.optString("shortId", ""))
                     })
                     val fp = reality.optString("fingerprint", "chrome")
