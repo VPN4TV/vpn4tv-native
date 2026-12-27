@@ -1011,6 +1011,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         // Every start and reload tries all the servers: a refresh may have mended one the core refused before.
         var attempt = config
         var leftOut = 0
+        var tell = false
         while (true) {
             WifiRules.inConfig = WifiRules.inText(attempt)
             BridgeCheck.ports = BridgeCheck.portsOf(attempt)
@@ -1019,6 +1020,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 commandServer.startOrReloadService(attempt, overrideOptions())
                 break
             } catch (e: Exception) {
+                // Disconnect pressed meanwhile: not once more up only to go down.
+                if (closing) throw e
                 // One server the core cannot set up used to end the whole start (report 3UAWQN): once more without it.
                 val index = OutboundSkip.failedIndex(e.message) ?: throw e
                 if (leftOut >= OutboundSkip.MAX) throw e
@@ -1028,11 +1031,13 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 if (next.tag !in toldLeftOut) {
                     toldLeftOut = toldLeftOut + next.tag
                     SupportNotes.add("server left out: ${next.tag}: ${OutboundSkip.reason(e.message)}")
-                    com.vpn4tv.app.ui.AppMessages.post(com.vpn4tv.app.ui.AppMessage.ServerLeftOut)
+                    tell = true
                 }
                 attempt = next.config
             }
         }
+        // Once the others do work, and once however many were left out.
+        if (tell) com.vpn4tv.app.ui.AppMessages.post(com.vpn4tv.app.ui.AppMessage.ServerLeftOut)
     }
 
     /** Per-app routing for the tun, the same for a start, a reload and their retries. */
@@ -1496,7 +1501,9 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         "wireproxy" to File(com.vpn4tv.app.converter.ConfigGenerator.wgSidecarPath(profilePath)),
         "olcrtc" to File(com.vpn4tv.app.converter.ConfigGenerator.olcrtcSidecarPath(profilePath)),
         "trusttunnel" to File(com.vpn4tv.app.converter.ConfigGenerator.ttSidecarPath(profilePath)),
-    )
+        // Android 6: the parser leaves these servers out, the files an older version saved still have them, and their
+        // library's refusal ended the start. Their outbounds then lead nowhere, and «auto» goes past them.
+    ).filter { (kind, _) -> kind != "trusttunnel" || com.vpn4tv.app.trusttunnel.TrustTunnelBridge.isSupported }
 
     /**
      * Bring the bridges in line with the profile's sidecars: start the new

@@ -312,7 +312,7 @@ private data class PerAppState(val enabled: Boolean, val exclude: Boolean, val c
 
     companion object {
         fun read() = PerAppState(
-            enabled = Settings.perAppProxyEnabled,
+            enabled = Settings.perAppProxyActive(),
             exclude = Settings.perAppProxyMode == Settings.PER_APP_PROXY_EXCLUDE,
             count = Settings.perAppProxyList.size,
         )

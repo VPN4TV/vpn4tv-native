@@ -213,7 +213,8 @@ object QuickConnectChannel {
             )
         }
 
-        val signature = listOf(profileId, Locale.getDefault().toLanguageTag(), ART_VERSION, cards).toString()
+        // The channel's name in the signature: it changes when an update brings the device's language to the app.
+        val signature = listOf(profileId, Locale.getDefault().toLanguageTag(), name, ART_VERSION, cards).toString()
         val prefs = prefs(context)
         if (prefs.getString(KEY_SIGNATURE, null) == signature && existing.keys == cards.map { it.id }.toSet()) return
 

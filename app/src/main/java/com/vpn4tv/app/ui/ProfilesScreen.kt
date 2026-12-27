@@ -77,12 +77,14 @@ fun ProfilesScreen(
     val update: (Profile) -> Unit = { profile ->
         scope.launch {
             isLoading = true
+            // Cleared before, not after: the reload the refresh asks for may end the VPN with an error of its own.
+            com.vpn4tv.app.bg.BoxService.lastError.value = null
             val err = withContext(Dispatchers.IO) { updateProfile(profile) }
             isLoading = false
             reload()
             // Route through the shared lastError LiveData so HomeScreen shows
             // it as a red line the next time the user lands there.
-            com.vpn4tv.app.bg.BoxService.lastError.postValue(err)
+            err?.let { com.vpn4tv.app.bg.BoxService.lastError.postValue(it) }
         }
     }
     val delete: (Profile) -> Unit = { profile ->
@@ -92,7 +94,8 @@ fun ProfilesScreen(
             runCatching {
                 File(com.vpn4tv.app.converter.ConfigGenerator.serversRecordPath(profile.typed.path)).delete()
             }
-            if (selectedId == profile.id) Settings.selectedProfile = -1
+            // The next key takes the place of the chosen one: with none chosen «Connect» said there was no key at all.
+            if (selectedId == profile.id) Settings.selectedProfile = ProfileManager.list().firstOrNull()?.id ?: -1L
             withContext(Dispatchers.Main) { reload() }
         }
     }

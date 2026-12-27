@@ -381,7 +381,7 @@ class Application : Application() {
                                 while (c.moveToNext()) {
                                     val name = c.getString(0) ?: "Key"
                                     val url = c.getString(1) ?: continue
-                                    if (url.startsWith("http")) harvested.putIfAbsent(url, name)
+                                    if (url.startsWith("http") && url !in harvested) harvested[url] = name
                                 }
                             }
                         } catch (_: Exception) { /* table absent or shape differs */ }

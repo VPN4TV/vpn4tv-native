@@ -529,4 +529,26 @@ class ConfigGeneratorTest {
         val members = outbounds.first { it.getString("tag") == "auto" }.getJSONArray("outbounds")
         assertEquals(listOf("auto_2", "select_2", "direct_2", "OK"), (0 until members.length()).map { members.getString(it) })
     }
+
+    @Test
+    fun `a server without a name is named after its address`() {
+        // «vless://…#», a vmess «ps» of "": the groups named it "" and the start ended for every server of the key.
+        val config = JSONObject(ConfigGenerator.generateFull(listOf(outline(""), outline(" "), outline("OK")), portBase = 30000).singboxJson)
+        val outbounds = config.getJSONArray("outbounds").let { all -> (0 until all.length()).map { all.getJSONObject(it) } }
+        val members = outbounds.first { it.getString("tag") == "auto" }.getJSONArray("outbounds").let { m -> (0 until m.length()).map { m.getString(it) } }
+        assertEquals(3, members.toSet().size)
+        assertTrue(members.toString(), members.none { it.isBlank() } && "OK" in members)
+        assertTrue(outbounds.map { it.getString("tag") }.containsAll(members))
+    }
+
+    @Test
+    fun `our own config goes on without a server the core refuses`() {
+        // The skip looks at the shape of the config (OutboundSkip.leadsThroughServers): the generator's must pass.
+        val config = ConfigGenerator.generateFull(listOf(outline("A"), outline("B"), outline("C")), portBase = 30000).singboxJson
+        val tags = JSONObject(config).getJSONArray("outbounds").let { all -> (0 until all.length()).map { all.getJSONObject(it).getString("tag") } }
+        val without = com.vpn4tv.app.bg.OutboundSkip.without(config, tags.indexOf("B"))!!
+        assertEquals("B", without.tag)
+        val left = JSONObject(without.config).getJSONArray("outbounds").let { all -> (0 until all.length()).map { all.getJSONObject(it).getString("tag") } }
+        assertEquals(tags - "B", left)
+    }
 }

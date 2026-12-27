@@ -92,4 +92,35 @@ class OutboundSkipTest {
         assertEquals(listOf("B", "C"), listOf(first.tag, second.tag))
         assertEquals(listOf("auto", "select", "A", "D", "direct"), tags(second.config))
     }
+
+    private fun ready(vararg outbounds: JSONObject, final: String? = null): String = JSONObject()
+        .put("outbounds", JSONArray(outbounds.toList()))
+        .put("route", JSONObject().apply { if (final != null) put("final", final) }).toString()
+
+    private fun server(tag: String) = JSONObject().put("type", "vless").put("tag", tag).put("server", "192.0.2.1")
+    private val direct get() = JSONObject().put("type", "direct").put("tag", "direct")
+    private fun selector(tag: String, vararg members: String) =
+        JSONObject().put("type", "selector").put("tag", tag).put("outbounds", JSONArray(members.toList()))
+
+    @Test
+    fun `a ready config is not cut down to the direct way out`() {
+        // sing-box's own example: the server first, then direct, no route.final. Without the server the core makes
+        // «direct» the default, and «Connected» would mean everything past the VPN (5.8.6).
+        assertNull(OutboundSkip.without(ready(server("proxy"), direct), 0))
+        assertNull("another server further down does not become the default",
+            OutboundSkip.without(ready(server("proxy"), direct, server("spare")), 0))
+        assertNull(OutboundSkip.without(ready(server("proxy"), direct, final = "proxy"), 0))
+        assertNull("direct inside the group", OutboundSkip.without(ready(selector("select", "proxy", "direct"), server("proxy"), direct, final = "select"), 1))
+        assertNull("direct inside another group", OutboundSkip.without(
+            ready(selector("select", "A", "B"), selector("sites", "select", "direct"), server("A"), server("B"), direct, final = "select"), 2))
+        assertNull("a final that is not there", OutboundSkip.without(ready(selector("select", "A", "B"), server("A"), server("B"), final = "nowhere"), 1))
+    }
+
+    @Test
+    fun `a ready config whose way out is a group of servers goes on without one`() {
+        val first = OutboundSkip.without(ready(selector("proxy", "A", "B"), server("A"), server("B"), direct), 1)!!
+        assertEquals(listOf("proxy", "B", "direct"), tags(first.config))
+        assertEquals(listOf("B"), members(first.config, "proxy"))
+        assertNull("the last one stays", OutboundSkip.without(first.config, 1))
+    }
 }

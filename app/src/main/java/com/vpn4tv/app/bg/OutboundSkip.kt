@@ -36,15 +36,38 @@ object OutboundSkip {
 
     /**
      * [config] without its outbound number [index]; null when that is no way out: no such outbound, not a server
-     * (a group, direct), or the last server of a group, since a start with nothing to go through is no start.
+     * (a group, direct), the last server of a group, since a start with nothing to go through is no start, or a
+     * config where what is left could lead past the VPN ([leadsThroughServers]).
      */
     fun without(config: String, index: Int): Result? {
         val root = runCatching { JSONObject(config) }.getOrNull() ?: return null
+        if (!leadsThroughServers(root)) return null
         val outbounds = root.optJSONArray("outbounds") ?: return null
         val failed = outbounds.optJSONObject(index) ?: return null
         val tag = failed.optString("tag")
         if (tag.isEmpty() || failed.optString("type") in NOT_SERVERS) return null
         return remove(root, setOf(tag))?.let { Result(it, tag) }
+    }
+
+    /**
+     * Whether all that is not sent elsewhere by a rule goes through servers, whichever of them is taken out: the
+     * default way out (route.final, else the first outbound, as in the core) is a group, and no group has «direct» or
+     * «block» in it. ConfigGenerator's configs are all of this kind. A ready config of another provider need not be:
+     * in [server, direct] without a group the core made «direct» the default once the server was gone, and the app
+     * said «Connected» while everything went past the VPN with the real address (5.8.6). Such a start ends with the
+     * core's error, as it did before.
+     */
+    private fun leadsThroughServers(root: JSONObject): Boolean {
+        val array = root.optJSONArray("outbounds") ?: return false
+        val outbounds = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+        val final = root.optJSONObject("route")?.optString("final").orEmpty()
+        val default = if (final.isEmpty()) outbounds.firstOrNull() else outbounds.firstOrNull { it.optString("tag") == final }
+        if (default == null || default.optString("type") !in GROUPS) return false
+        val notServers = outbounds.filter { it.optString("type") in NOT_SERVERS - GROUPS }.map { it.optString("tag") }.toSet()
+        return outbounds.filter { it.optString("type") in GROUPS }.none { group ->
+            val members = group.optJSONArray("outbounds") ?: JSONArray()
+            (0 until members.length()).any { members.optString(it) in notServers }
+        }
     }
 
     private fun remove(root: JSONObject, tags: Set<String>): String? {

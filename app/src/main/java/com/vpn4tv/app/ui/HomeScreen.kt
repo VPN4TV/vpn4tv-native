@@ -197,6 +197,8 @@ fun HomeScreen(
         val p = activeProfile ?: return@refresh
         if (isUpdating) return@refresh
         isUpdating = true
+        // Cleared before, not after: the reload the refresh asks for may end the VPN with an error of its own.
+        BoxService.lastError.value = null
         GlobalScope.launch(Dispatchers.IO) {
             var error: ServiceError? = null
             try {
@@ -214,8 +216,8 @@ fun HomeScreen(
             }
             // Push refresh failure into the shared lastError LiveData so the
             // existing red line under the connect button surfaces it — no
-            // Toast, no separate banner. Clear on success.
-            BoxService.lastError.postValue(error)
+            // Toast, no separate banner.
+            error?.let { BoxService.lastError.postValue(it) }
             withContext(Dispatchers.Main) { isUpdating = false }
         }
     }

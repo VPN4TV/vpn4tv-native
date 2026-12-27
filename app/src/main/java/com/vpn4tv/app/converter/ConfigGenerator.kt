@@ -395,14 +395,16 @@ object ConfigGenerator {
         // Deduplicate tags — sing-box requires unique outbound tags; these three are our own outbounds
         val seenTags = mutableSetOf("auto", "select", "direct")
         for (proxy in proxies) {
-            val origTag = proxy.outbound.optString("tag", proxy.tag)
+            // A link that ends in «#», a vmess «ps» of "": the core gives such a server its number for a tag, and the
+            // groups that name it "" ended the start («dependency[] not found for outbound[auto]»).
+            val origTag = proxy.outbound.optString("tag", proxy.tag).ifBlank { proxy.server.ifBlank { "server" } }
             var tag = origTag
             if (tag in seenTags) {
                 var i = 2
                 while ("${origTag}_$i" in seenTags) i++
                 tag = "${origTag}_$i"
-                proxy.outbound.put("tag", tag)
             }
+            proxy.outbound.put("tag", tag)
             seenTags.add(tag)
         }
 

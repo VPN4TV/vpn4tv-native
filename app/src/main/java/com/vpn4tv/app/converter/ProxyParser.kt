@@ -70,8 +70,14 @@ data class SubscriptionDns(
 )
 
 object ProxyParser {
-    /** Last parsed DNS config from Xray JSON subscription */
+    /** The DNS servers of the key parsed last: its own when it is an Xray JSON that names some, else ours. */
     var lastDns = SubscriptionDns()
+
+    /**
+     * A DoH address the config takes as it is, with the usual port and path. The generator keeps the host alone, so
+     * one on a port or path of its own never answered; ours, through the tunnel as well, does.
+     */
+    private val PLAIN_DOH = Regex("^https(?:\\+local)?://([^/:?#\\[\\]]+)(?::443)?(?:/(?:dns-query/?)?)?$")
 
     /**
      * The uTLS fingerprint names the core knows, lower case: the core's own
@@ -246,6 +252,17 @@ object ProxyParser {
         )
     }
 
+    /**
+     * A server's name from its link. Uri has decoded it once already and some providers encode it twice, so it is
+     * decoded here too; a «%» that belongs to the name («NL 100%») makes that fail, and the name stays as it is:
+     * the server used to be lost with it.
+     */
+    internal fun decodeName(name: String): String = try {
+        URLDecoder.decode(name, "UTF-8")
+    } catch (_: IllegalArgumentException) {
+        name
+    }
+
     /** A URL-encoded label, or "" if it is empty or does not decode. */
     private fun decodeLabel(fragment: String): String = try {
         java.net.URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8").trim()
@@ -273,7 +290,7 @@ object ProxyParser {
             null
         } ?: return null
         val tag = uri.substringAfter('#', "").let {
-            if (it.isEmpty()) host else java.net.URLDecoder.decode(it, "UTF-8")
+            if (it.isEmpty()) host else decodeName(it)
         }
         return ProxyConfig(
             tag = tag,
@@ -311,8 +328,11 @@ object ProxyParser {
         return if (decoded.contains("://") || decoded.startsWith("{")) decoded else null
     }
 
-    fun parseSubscription(content: String): List<ProxyConfig> =
-        parseSubscription0(content).filter { knownFingerprint(it) && usableReality(it) }
+    fun parseSubscription(content: String): List<ProxyConfig> {
+        // Not the servers of another provider's key parsed before this one in the same process.
+        lastDns = SubscriptionDns()
+        return parseSubscription0(content).filter { knownFingerprint(it) && usableReality(it) }
+    }
 
     private fun parseSubscription0(content: String): List<ProxyConfig> {
         // Our own link carries the real payload; everything below works on that.
@@ -395,7 +415,7 @@ object ProxyParser {
         val uuid = parsed.userInfo ?: return null
         val host = parsed.host ?: return null
         val port = parsed.port.takeIf { it > 0 } ?: 443
-        val name = URLDecoder.decode(parsed.fragment ?: host, "UTF-8")
+        val name = decodeName(parsed.fragment ?: host)
         val params = parseQueryParams(parsed)
 
         val security = params["security"] ?: ""
@@ -474,13 +494,7 @@ object ProxyParser {
         val password = parsed.userInfo ?: return null
         val endpoint = parseHysteria2Endpoint(normalized) ?: return null
         val host = endpoint.host
-        val name = (parsed.fragment ?: host).let { raw ->
-            try {
-                URLDecoder.decode(raw, "UTF-8")
-            } catch (_: IllegalArgumentException) {
-                raw // a broken %-escape keeps the text as it is
-            }
-        }
+        val name = decodeName(parsed.fragment ?: host)
         val params = parseQueryParams(parsed)
 
         val sni = params["sni"] ?: host
@@ -597,7 +611,7 @@ object ProxyParser {
         val password = parsed.userInfo ?: return null
         val host = parsed.host ?: return null
         val port = parsed.port.takeIf { it > 0 } ?: 443
-        val name = URLDecoder.decode(parsed.fragment ?: host, "UTF-8")
+        val name = decodeName(parsed.fragment ?: host)
         val params = parseQueryParams(parsed)
 
         val security = params["security"] ?: "tls"
@@ -699,7 +713,7 @@ object ProxyParser {
         val withoutScheme = uri.removePrefix("ss://")
         val fragmentIdx = withoutScheme.lastIndexOf('#')
         val name = if (fragmentIdx >= 0) {
-            URLDecoder.decode(withoutScheme.substring(fragmentIdx + 1), "UTF-8")
+            decodeName(withoutScheme.substring(fragmentIdx + 1))
         } else ""
         val mainPart = if (fragmentIdx >= 0) withoutScheme.substring(0, fragmentIdx) else withoutScheme
 
@@ -1006,7 +1020,7 @@ object ProxyParser {
             val parsed = Uri.parse(uri)
             val host = parsed.host ?: return null
             val port = parsed.port.takeIf { it > 0 } ?: 443
-            val name = URLDecoder.decode(parsed.fragment ?: host, "UTF-8")
+            val name = decodeName(parsed.fragment ?: host)
             val p = parseQueryParams(parsed)
 
             val privateKey = p["private_key"] ?: return null
@@ -1092,11 +1106,9 @@ object ProxyParser {
                 // outside tunnel — registry's top survivor (2026-07: Quad9)
                 var directDns = com.vpn4tv.app.utils.DnsProviders.udpCandidates.first()
                 for (i in 0 until servers.length()) {
-                    val server = servers.optString(i, "")
-                    if (server.startsWith("https://") || server.startsWith("https+local://")) {
-                        remoteDns = server.replace("https+local://", "https://")
-                        break
-                    }
+                    val host = PLAIN_DOH.find(servers.optString(i, ""))?.groupValues?.get(1) ?: continue
+                    remoteDns = "https://$host/dns-query"
+                    break
                 }
                 // Find a plain IP for direct DNS
                 for (i in 0 until servers.length()) {

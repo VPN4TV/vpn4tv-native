@@ -179,4 +179,34 @@ class ProxyParserTest {
         assertEquals("xtls-rprx-vision", ProxyParser.coreFlow("xtls-rprx-vision"))
         assertEquals("", ProxyParser.coreFlow(""))
     }
+
+    @Test
+    fun aPercentSignInANameKeepsTheServer() {
+        // What Uri.getFragment() makes of «#NL%20100%25» and «#45.3%25%20used»: decoding again used to throw.
+        assertEquals("NL 100%", ProxyParser.decodeName("NL 100%"))
+        assertEquals("45.3% used", ProxyParser.decodeName("45.3% used"))
+        assertEquals("a name encoded twice still comes out right", "NL · 1", ProxyParser.decodeName("NL%20%C2%B7%201"))
+        assertEquals("", ProxyParser.decodeName(""))
+    }
+
+    @Test
+    fun theDnsOfAnotherProvidersKeyStaysWithThatKey() {
+        fun key(vararg dns: String) = JSONObject()
+            .put("dns", JSONObject().put("servers", org.json.JSONArray(dns.toList())))
+            .put("outbounds", org.json.JSONArray().put(JSONObject().put("tag", "S").put("protocol", "trojan").put("settings",
+                JSONObject().put("servers", org.json.JSONArray().put(JSONObject().put("address", "192.0.2.10").put("port", 443).put("password", "p"))))))
+            .toString()
+        val ours = SubscriptionDns().remoteDns
+        fun remote(vararg dns: String): String {
+            assertEquals(1, ProxyParser.parseSubscription(key(*dns)).size)
+            return ProxyParser.lastDns.remoteDns
+        }
+        assertEquals("https://dns.example/dns-query", remote("https://dns.example/dns-query"))
+        assertEquals("https://dns.example/dns-query", remote("https+local://dns.example:443/dns-query"))
+        assertEquals("a port of its own", ours, remote("https://dns.example:8443/dns-query"))
+        assertEquals("a path of its own", ours, remote("https://dns.example/a1b2c3"))
+        assertEquals("https://second.example/dns-query", remote("https://dns.example:8443/dns-query", "https://second.example/dns-query"))
+        ProxyParser.parseSubscription("tt://?$payload")
+        assertEquals("the next key has ours again", ours, ProxyParser.lastDns.remoteDns)
+    }
 }
