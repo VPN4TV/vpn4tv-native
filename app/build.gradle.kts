@@ -55,8 +55,8 @@ android {
         // checks our HTTPS (the own-infra connections by IP with a pinned SNI);
         // and a run on an Android 17 device (memory limiter, BAL, ECH).
         targetSdk = 36
-        versionCode = 58700
-        versionName = "5.8.7"
+        versionCode = 58800
+        versionName = "5.8.8"
         base.archivesName.set("VPN4TV-Native-${versionName}")
 
         // libbox.aar ships only armeabi-v7a + arm64-v8a; x86 variants would
@@ -320,7 +320,7 @@ val checkTrustTunnelAar by tasks.registering {
 // an older one makes it a direct dialer past the VPN (the app drops such endpoints too). And since
 // 5.8.2 the core checks the picked server for carrying data (32 KB through it) and leaves one that
 // answers the delay probe and carries nothing: a path that froze after a connection's first 10 KB
-// kept the app «connected» with nothing loading.
+// kept the app «connected» with nothing loading. And since 5.8.8 the Go runtime in it is patched.
 val checkLibboxAar by tasks.registering {
     description = "Fails unless libs/libbox.aar is a core with the bridges' own DNS resolver and the Outline key guard."
     val aar = layout.projectDirectory.file("libs/libbox.aar")
@@ -344,6 +344,11 @@ val checkLibboxAar by tasks.registering {
                         "libs/libbox.aar ($abi) is an older core, $problem: " +
                             "rebuild it from the core's bridge-udp branch")
                 }
+                // The Go runtime of 5.3.0-5.8.7 asked for the kernel's version when it was loaded and
+                // ended the process on a part of 32-bit TVs; the one the core's tool builds with never does.
+                if (so.contains("runtime.getKernelVersion")) throw GradleException(
+                    "libs/libbox.aar ($abi) is built with a Go runtime that dies at start on a part of " +
+                        "32-bit TVs: build it with the core's cmd/internal/build_libbox")
                 found += abi
             }
         }

@@ -460,7 +460,7 @@ class Application : Application() {
         init {
             // SIGSYS seccomp workaround must be installed BEFORE libbox.so
             // loads. On Android < 12 seccomp blocks certain syscalls (arm32
-            // syscall 422 = clock_gettime64, 434 = pidfd_open, etc.) that
+            // syscall 422 = futex_time64, 434 = pidfd_open, etc.) that
             // Go 1.23+ runtime uses; the handler writes -ENOSYS into the
             // return register so Go's wrapper falls back. See golang/go#70508.
             try {

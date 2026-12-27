@@ -2,7 +2,7 @@
  * SIGSYS handler for Android seccomp filter compatibility.
  *
  * Go runtimes 1.23+ sometimes issue syscalls that Android < 12 blocks via
- * seccomp (pidfd_open=434, clock_gettime64=422 on arm32, etc.). The kernel
+ * seccomp (pidfd_open=434, futex_time64=422 on arm32, etc.). The kernel
  * then sends SIGSYS and the process dies. Go's built-in handler is supposed
  * to catch this and fall back, but it's unreliable when the Go runtime is
  * loaded as a gomobile shared library (issue golang/go#70508).
@@ -11,6 +11,11 @@
  * -ENOSYS into the ABI-specific return-value register and lets execution
  * resume, so Go's syscall wrapper believes the syscall is unsupported and
  * picks an older fallback.
+ *
+ * That is not enough for the 64-bit time calls: since Go 1.26.1 the runtime
+ * picks them by the kernel's version and has no fallback, so libbox.so is
+ * built with a runtime that never uses them on Android (build_libbox in the
+ * core, android_runtime.go).
  *
  * IMPORTANT: this library must be loaded BEFORE libbox.so (which transitively
  * loads libgojni.so / Go runtime). See [Application] class init.
