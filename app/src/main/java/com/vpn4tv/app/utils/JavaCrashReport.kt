@@ -20,6 +20,7 @@ object JavaCrashReport {
 
     fun install(context: Context) {
         val dir = context.filesDir
+        val app = context.applicationContext ?: context
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -27,6 +28,11 @@ object JavaCrashReport {
                 File(dir, FILE).writeText("java-crash thread=${thread.name}\n" + trace.take(200_000))
             } catch (_: Throwable) {
                 // nothing more can be done while the process is going down
+            }
+            // This end has its report: it is not one of those that leave nothing.
+            try {
+                CoreLoadMark.done(app)
+            } catch (_: Throwable) {
             }
             previous?.uncaughtException(thread, error)
         }

@@ -82,6 +82,7 @@ object ExitReasons {
      * so the next start would report it. The note travels with the exit.
      */
     fun markSelfRestart(context: Context) {
+        CoreLoadMark.done(context)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         runCatching { context.getSystemService(ActivityManager::class.java)?.setProcessStateSummary(SELF_RESTART) }
     }
@@ -226,7 +227,8 @@ object ExitReasons {
             ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
             ApplicationExitInfo.REASON_USER_REQUESTED -> "a stop from the system's settings"
             ApplicationExitInfo.REASON_USER_STOPPED -> "the user"
-            ApplicationExitInfo.REASON_EXIT_SELF -> "the app ended itself"
+            ApplicationExitInfo.REASON_EXIT_SELF ->
+                if (exit.status == CoreLoadMark.GO_GAVE_UP) "the core gave up, most likely while it was being loaded" else "the app ended itself"
             ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Android, for too much CPU"
             REASON_FREEZER -> "Android froze it"
             REASON_PACKAGE_UPDATED -> "an update"
@@ -240,7 +242,9 @@ object ExitReasons {
      */
     internal fun reportLine(exit: Exit, clock: (Long) -> String): String = buildString {
         append(clock(exit.timestamp)).append(' ').append(reasonName(exit.reason))
-        if (exit.reason == ApplicationExitInfo.REASON_SIGNALED) append(' ').append(exit.status)
+        if (exit.reason == ApplicationExitInfo.REASON_SIGNALED || exit.reason == ApplicationExitInfo.REASON_EXIT_SELF) {
+            append(' ').append(exit.status)
+        }
         append(", ").append(importanceName(exit.importance))
         append(", ").append(exit.pssKb / 1024).append(" MB")
         exit.description?.takeIf { it.isNotBlank() }?.let { append(", \"").append(it.replace('\n', ' ').take(120)).append('"') }
@@ -326,7 +330,7 @@ object ExitReasons {
      * The device for the report: its memory now (all, free, Android's low-memory line) and the app process's ABI;
      * the exit record has the process's memory only. Null when unknown.
      */
-    private fun device(am: ActivityManager): String? = runCatching {
+    internal fun device(am: ActivityManager): String? = runCatching {
         val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         val abi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.os.Process.is64Bit()) {
             Build.SUPPORTED_64_BIT_ABIS.firstOrNull()

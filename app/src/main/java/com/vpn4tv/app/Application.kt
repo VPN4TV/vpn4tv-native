@@ -132,6 +132,9 @@ class Application : Application() {
         // onCreate. Keep every first-touch of Libbox off the main thread.
         @Suppress("OPT_IN_USAGE")
         GlobalScope.launch(Dispatchers.IO) {
+          // From here to done() the process may end without a word (a core that gives up while it is loaded). Two such
+          // starts in a row are reported now, before the third touches the core.
+          com.vpn4tv.app.utils.CoreLoadMark.begin(this@Application, BuildConfig.VERSION_CODE)
           try {
             // libbox 1.14+ expects BCP-47 tags ("ru-RU"), not POSIX ("ru_RU").
             // Catch Throwable (not just Exception) — on Play-split misdelivery
@@ -180,10 +183,15 @@ class Application : Application() {
             setupLibbox(baseDir, workingDir, tempDir)
             UpdateProfileWork.reconfigureUpdater()
           } finally {
+            com.vpn4tv.app.utils.CoreLoadMark.done(this@Application)
             // Open BoxService's start gate once the Libbox first-touch + setup
             // are done (or degraded). A degraded Libbox makes CommandServer.start
             // throw — handled there — which beats hanging auto-connect for 60s.
             markLibboxReady()
+          }
+          // Only a core that is really there has loaded again: with no library for the device setupLibbox returns too.
+          if (runCatching { Libbox.version() }.isSuccess) {
+              com.vpn4tv.app.utils.CoreLoadMark.reportEarlierGiveUps(this@Application)
           }
         }
 
