@@ -518,4 +518,15 @@ class ConfigGeneratorTest {
         assertCarriesPlainUdp(config.outbound("TT"))
         assertTrue(udpRules(config).isEmpty())
     }
+
+    @Test
+    fun `a server named as one of our own outbounds gets another name`() {
+        val config = JSONObject(ConfigGenerator.generateFull(listOf(outline("auto"), outline("select"), outline("direct"), outline("OK")), portBase = 30000).singboxJson)
+        val outbounds = config.getJSONArray("outbounds").let { o -> (0 until o.length()).map { o.getJSONObject(it) } }
+        val tags = outbounds.map { it.getString("tag") }
+        assertEquals("no name twice", tags.size, tags.toSet().size)
+        assertTrue(tags.toString(), tags.containsAll(listOf("auto", "select", "direct", "auto_2", "select_2", "direct_2", "OK")))
+        val members = outbounds.first { it.getString("tag") == "auto" }.getJSONArray("outbounds")
+        assertEquals(listOf("auto_2", "select_2", "direct_2", "OK"), (0 until members.length()).map { members.getString(it) })
+    }
 }

@@ -133,17 +133,20 @@ object ProxyParser {
      * «publicKey» only, and its filter dropped xhttp servers that had worked.
      */
     internal fun xrayRealityPublicKey(settings: JSONObject): String =
-        listOf("password", "publicKey").firstNotNullOfOrNull { name ->
-            if (settings.isNull(name)) null else settings.optString(name).ifEmpty { null }
-        }.orEmpty()
+        text(settings, "password").ifEmpty { text(settings, "publicKey") }
+
+    /** The text under [name], empty for a missing one and for a JSON null: org.json's optString makes «null» of that. */
+    private fun text(settings: JSONObject, name: String): String = if (settings.isNull(name)) "" else settings.optString(name)
 
     /** Whether [proxy]'s REALITY settings, its own or its Xray bridge's, are ones a start survives ([usableRealityKey]). */
     internal fun usableReality(proxy: ProxyConfig): Boolean {
         val own = proxy.outbound.optJSONObject("tls")?.optJSONObject("reality")?.takeIf { it.optBoolean("enabled") }
+        // Xray lowers the case of «security», and refuses REALITY without settings.
         val bridged = proxy.xrayOutbound?.optJSONObject("streamSettings")
-            ?.takeIf { it.optString("security") == "reality" }?.optJSONObject("realitySettings")
+            ?.takeIf { it.optString("security").equals("reality", ignoreCase = true) }
+            ?.let { it.optJSONObject("realitySettings") ?: JSONObject() }
         val usable = (own == null || usableRealityKey(own.optString("public_key"), own.optString("short_id"))) &&
-            (bridged == null || usableRealityKey(xrayRealityPublicKey(bridged), bridged.optString("shortId")))
+            (bridged == null || usableRealityKey(xrayRealityPublicKey(bridged), text(bridged, "shortId")))
         if (!usable) android.util.Log.w("ProxyParser", "Skipping '${proxy.tag}': its REALITY key or short id is not one the core takes")
         return usable
     }
@@ -221,6 +224,12 @@ object ProxyParser {
      * keys apart in the list.
      */
     private fun parseTrustTunnel(uri: String): ProxyConfig? {
+        // The library needs Android 7. On Android 6 its refusal ended the whole start, and our keys carry such
+        // servers for every device. (0: the unit tests, on the computer.)
+        if (android.os.Build.VERSION.SDK_INT != 0 && !com.vpn4tv.app.trusttunnel.TrustTunnelBridge.isSupported) {
+            android.util.Log.w("ProxyParser", "Skipping a TrustTunnel server: it needs Android 7.0 or newer")
+            return null
+        }
         val body = uri.removePrefix("tt://").removePrefix("?")
         val hash = body.indexOf('#')
         val payload = if (hash >= 0) body.substring(0, hash) else body
@@ -1363,7 +1372,7 @@ object ProxyParser {
                     put("reality", JSONObject().apply {
                         put("enabled", true)
                         put("public_key", xrayRealityPublicKey(reality))
-                        put("short_id", reality.optString("shortId", ""))
+                        put("short_id", text(reality, "shortId"))
                     })
                     val fp = reality.optString("fingerprint", "chrome")
                     put("utls", JSONObject().apply {

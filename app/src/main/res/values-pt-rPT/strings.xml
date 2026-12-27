@@ -5,6 +5,7 @@
          l10n tool pt_pt_from_br.py; run it after every change of values-pt/strings.xml. -->
     <string name="title_settings">Definições</string>
     <string name="search_logs_placeholder">Pesquisar nos registos…</string>
+    <string name="selected_count">Selecionadas: %d</string>
     <string name="per_app_proxy_mode_exclude_description">As apps selecionadas ficam fora da VPN</string>
     <string name="per_app_proxy_hide_disabled_apps">Ocultar apps desativadas</string>
     <string name="content_description_app_icon">Ícone da app</string>
@@ -48,13 +49,15 @@
     <string name="add_enter_on_web">ou introduza-o em api.vpn4tv.com</string>
     <string name="add_waiting">A aguardar o bot do Telegram…</string>
     <string name="add_adding">A adicionar a chave…</string>
+    <string name="add_retry_mirror">servidor de reserva</string>
     <string name="profile_action_delete">Eliminar</string>
     <string name="profile_delete_title">Eliminar a chave?</string>
     <string name="action_share_logs">Partilhar registo</string>
     <string name="send_to_support_text">Envia ao suporte do VPN4TV o registo e o estado da rede deste dispositivo, sem chaves nem o ID da instalação, e mostra um código para informar a @vpn4tv_support.</string>
     <string name="send_to_support_sending">A enviar…</string>
+    <string name="support_code_text">Código: %1$s. Indique-o a @vpn4tv_support no Telegram.</string>
     <string name="support_report_saved_title">Guardado, ainda não enviado</string>
-    <string name="support_report_saved_text">Não há ligação ao suporte no momento. O relatório será enviado sozinho quando houver: desligue a VPN ou aguarde. Código: %1$s. Informe-o a @vpn4tv_support no Telegram.</string>
+    <string name="support_report_saved_text">Não há ligação ao suporte neste momento. O relatório será enviado sozinho quando houver: desligue a VPN ou aguarde. Código: %1$s. Indique-o a @vpn4tv_support no Telegram.</string>
     <string name="support_report_failed_text">Verifique a ligação à internet e tente de novo.</string>
     <string name="notification_channel_vpn">Estado da VPN</string>
     <string name="notification_channel_vpn_desc">Exibida enquanto a VPN está ligada: o estado, o servidor e um botão Desligar.</string>
@@ -97,6 +100,7 @@
     <string name="channel_quick_connect">Ligação rápida</string>
     <string name="play_term_other">Subscrição</string>
     <string name="play_renews">A subscrição é renovada automaticamente até ser cancelada no Google Play. O teste grátis é concedido uma vez por Conta Google.</string>
+    <string name="play_unavailable">A compra no Google Play não está disponível neste momento: %1$s</string>
     <string name="play_pending">O pagamento ainda está a ser processado. A chave aparecerá quando o Google confirmar.</string>
     <string name="play_order_number">Número da encomenda: %1$s</string>
     <string name="play_manage">Gerir a subscrição no Google Play</string>

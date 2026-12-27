@@ -96,4 +96,18 @@ class RealityKeyFilterTest {
         assertEquals("password wins, as in Xray", key, publicKey(realitySettings("publicKey" to other, "password" to key)))
         assertEquals(null, publicKey(realitySettings()))
     }
+
+    @Test
+    fun `an empty short id may be written as null, as Xray takes it`() {
+        assertTrue(ProxyParser.usableReality(bridged(realitySettings("publicKey" to key, "shortId" to null))))
+    }
+
+    @Test
+    fun `REALITY without settings is refused by Xray, however the word is written`() {
+        val stream = JSONObject().put("network", "xhttp").put("security", "reality")
+        fun over(stream: JSONObject) = ProxyConfig("X", "vless", "192.0.2.1", 443, JSONObject(), xrayOutbound = JSONObject().put("streamSettings", stream))
+        assertFalse(ProxyParser.usableReality(over(stream)))
+        assertFalse(ProxyParser.usableReality(over(JSONObject(stream.toString()).put("security", "Reality").put("realitySettings", realitySettings("publicKey" to "")))))
+        assertTrue(ProxyParser.usableReality(over(JSONObject(stream.toString()).put("security", "tls"))))
+    }
 }

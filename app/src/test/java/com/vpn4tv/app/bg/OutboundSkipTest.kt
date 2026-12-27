@@ -72,13 +72,24 @@ class OutboundSkipTest {
     }
 
     @Test
-    fun `a reload starts without the servers left out before, and with all of them when none was`() {
-        val c = config("A", "B", "C")
-        assertEquals(c, OutboundSkip.withoutTags(c, emptySet()))
-        assertEquals(listOf("auto", "select", "A", "direct"), tags(OutboundSkip.withoutTags(c, setOf("B", "C"))))
-        // A key that changed and no longer has the server is left as it is.
-        assertEquals(listOf("auto", "select", "A", "B", "C", "direct"), tags(OutboundSkip.withoutTags(c, setOf("Z"))))
-        // Leaving out every server is not done: the config comes back whole, and the core says what is wrong.
-        assertEquals(c, OutboundSkip.withoutTags(c, setOf("A", "B", "C")))
+    fun `a refusal at the reading stage names the server too`() {
+        // The words of the core itself, taken from a running client on 2026-12-27.
+        val transport = "decode config: outbounds[3].transport: unknown transport type: xhttp"
+        assertEquals(3, OutboundSkip.failedIndex(transport))
+        assertEquals("transport: unknown transport type: xhttp", OutboundSkip.reason(transport))
+        assertEquals("unknown outbound type: nosuchtype", OutboundSkip.reason("decode config: outbounds[12]: unknown outbound type: nosuchtype"))
+        assertEquals(3, OutboundSkip.failedIndex("decode config: outbounds[3].server_port: json: cannot unmarshal number 70000 into Go struct field"))
+        assertNull(OutboundSkip.failedIndex("decode config: duplicate outbound/endpoint tag: auto"))
+        assertNull(OutboundSkip.failedIndex("decode config: inbounds[0].address: bad"))
+        assertEquals("another error", OutboundSkip.reason("another error"))
+        assertEquals("", OutboundSkip.reason(null))
+    }
+
+    @Test
+    fun `servers go one by one, the numbers follow the shortened config`() {
+        val first = OutboundSkip.without(config("A", "B", "C", "D"), 3)!!
+        val second = OutboundSkip.without(first.config, 3)!!
+        assertEquals(listOf("B", "C"), listOf(first.tag, second.tag))
+        assertEquals(listOf("auto", "select", "A", "D", "direct"), tags(second.config))
     }
 }

@@ -17,15 +17,20 @@ object OutboundSkip {
     /** No more servers than this are left out of one start: beyond it the key itself is wrong, and the error is shown. */
     const val MAX = 8
 
-    private val INDEX = Regex("""initialize outbound\[(\d+)]""")
+    // The core's words: «initialize outbound[3]: invalid public_key» when it sets a server up, «decode config:
+    // outbounds[3].transport: unknown transport type: xhttp» when it reads the config (taken from the core itself).
+    private val REFUSAL = Regex("""(?:initialize outbound|\boutbounds)\[(\d+)](?:\.([^\s:]+))?(?:: (.*))?""", RegexOption.DOT_MATCHES_ALL)
     private val GROUPS = setOf("selector", "urltest")
     private val NOT_SERVERS = GROUPS + setOf("direct", "block", "dns")
 
-    /** Which outbound of the config the core could not set up, by its error; null for any other error. */
-    fun failedIndex(error: String?): Int? = error?.let { INDEX.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+    /** Which outbound of the config the core refused, by its error; null for any other error. */
+    fun failedIndex(error: String?): Int? = error?.let { REFUSAL.find(it)?.groupValues?.get(1)?.toIntOrNull() }
 
-    /** The core's own words after «initialize outbound[N]: », for a note. */
-    fun reason(error: String?): String = error?.substringAfter("]: ", error).orEmpty().take(160)
+    /** The core's own words about that outbound, for a note. */
+    fun reason(error: String?): String {
+        val (_, _, field, words) = error?.let { REFUSAL.find(it)?.groupValues } ?: return error.orEmpty().take(160)
+        return (if (words.isEmpty()) error else if (field.isEmpty()) words else "$field: $words").take(160)
+    }
 
     data class Result(val config: String, val tag: String)
 
@@ -40,13 +45,6 @@ object OutboundSkip {
         val tag = failed.optString("tag")
         if (tag.isEmpty() || failed.optString("type") in NOT_SERVERS) return null
         return remove(root, setOf(tag))?.let { Result(it, tag) }
-    }
-
-    /** [config] without the servers tagged [tags], left out earlier in this session; as it is when that cannot be done. */
-    fun withoutTags(config: String, tags: Set<String>): String {
-        if (tags.isEmpty()) return config
-        val root = runCatching { JSONObject(config) }.getOrNull() ?: return config
-        return remove(root, tags) ?: config
     }
 
     private fun remove(root: JSONObject, tags: Set<String>): String? {

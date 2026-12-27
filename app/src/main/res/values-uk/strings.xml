@@ -92,7 +92,7 @@
     <string name="about_privacy_url">https://vpn4tv.com/privacy.html#en</string>
     <string name="about_privacy_on_phone">Відкрийте на телефоні: відскануйте QR-код або введіть адресу</string>
     <string name="about_privacy_qr">QR-код із посиланням на політику конфіденційності</string>
-    <string name="setting_auto_connect">Автопідключення під час завантаження</string>
+    <string name="setting_auto_connect">Автопідключення під час запуску пристрою</string>
     <string name="setting_auto_connect_desc">Відновлювати VPN після ввімкнення пристрою</string>
     <string name="setting_restart_after_kill">Перезапуск VPN після вивантаження</string>
     <string name="setting_restart_after_kill_desc">Якщо Android вивантажить застосунок, щоб звільнити пам’ять, VPN увімкнеться знову. Три перезапуски за годину вимикають цей режим</string>
@@ -125,7 +125,7 @@
     <string name="proxy_mode_card_title">Проксі запущено</string>
     <string name="proxy_mode_card_hint">У SmartTube або іншому застосунку вкажіть SOCKS5-проксі: 127.0.0.1, порт 12334</string>
     <string name="session_traffic">Сесія</string>
-    <string name="title_per_app_proxy">Проксі за застосунками</string>
+    <string name="title_per_app_proxy">Проксі для окремих застосунків</string>
     <string name="setting_per_app_enabled">Свій список застосунків</string>
     <string name="per_app_nothing_chosen">«Свій список застосунків» вимкнено: у режимі «Лише вибрані» не вибрано жодного застосунку</string>
     <string name="server_left_out">Один сервер із ключа пропущено: у ньому помилка. Решта працюють</string>
@@ -197,12 +197,12 @@
     <string name="action_share_logs">Поділитися журналом</string>
     <string name="action_send_to_support">Надіслати в підтримку</string>
     <string name="action_send">Надіслати</string>
-    <string name="send_to_support_text">Надсилає в підтримку VPN4TV журнал і відомості про мережу на цьому пристрої, без ключів та ID встановлення, і показує код, який треба назвати в @vpn4tv_support.</string>
+    <string name="send_to_support_text">Надсилає в підтримку VPN4TV журнал і відомості про мережу на цьому пристрої, без ключів та ID встановлення, і показує код, який треба повідомити @vpn4tv_support.</string>
     <string name="send_to_support_sending">Надсилаємо…</string>
     <string name="sent_to_support_title">Надіслано в підтримку</string>
-    <string name="support_code_text">Ваш код: %1$s. Назвіть його в @vpn4tv_support у Telegram.</string>
+    <string name="support_code_text">Ваш код: %1$s. Повідомте його @vpn4tv_support у Telegram.</string>
     <string name="support_report_saved_title">Збережено, ще не надіслано</string>
-    <string name="support_report_saved_text">Зараз зв’язку з підтримкою немає. Звіт піде сам, коли зв’язок з’явиться: вимкніть VPN або зачекайте. Ваш код: %1$s. Назвіть його в @vpn4tv_support у Telegram.</string>
+    <string name="support_report_saved_text">Зараз зв’язку з підтримкою немає. Звіт надішлеться сам, коли зв’язок з’явиться: вимкніть VPN або зачекайте. Ваш код: %1$s. Повідомте його @vpn4tv_support у Telegram.</string>
     <string name="support_report_failed_title">Не вдалося надіслати</string>
     <string name="support_report_failed_text">Перевірте підключення до інтернету та спробуйте ще раз.</string>
     <!-- Notifications, connection errors and messages (2026-11, Google's Android guidance) -->
@@ -317,7 +317,7 @@
         <item quantity="many">%d днів безкоштовно</item>
         <item quantity="other">%d дня безкоштовно</item>
     </plurals>
-    <string name="play_renews">Підписка продовжується сама, доки ви не скасуєте її в Google Play. Безкоштовний період надається один раз на обліковий запис Google.</string>
+    <string name="play_renews">Підписка поновлюється сама, доки ви не скасуєте її в Google Play. Безкоштовний період надається один раз на обліковий запис Google.</string>
     <string name="play_unavailable">Купівля в Google Play зараз недоступна: %1$s</string>
     <string name="play_pending">Оплата ще обробляється. Ключ з’явиться, коли Google її підтвердить.</string>
     <string name="play_setup_telegram">Зручно налаштувати через Telegram</string>
@@ -326,5 +326,5 @@
     <string name="link_add_key">Купити або додати ключ →</string>
     <string name="title_buy_or_add_key">Купити або додати ключ</string>
     <string name="play_change_plan_hint">Підписку вже оформлено. Вибраний тариф замінить нинішній, решту часу буде зараховано.</string>
-    <string name="play_already_owned">Цей тариф уже оформлено на вашому обліковому записі Google.</string>
+    <string name="play_already_owned">Цей тариф уже оформлено у вашому обліковому записі Google.</string>
 </resources>

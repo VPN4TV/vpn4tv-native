@@ -392,8 +392,8 @@ object ConfigGenerator {
             }
         }
 
-        // Deduplicate tags — sing-box requires unique outbound tags
-        val seenTags = mutableSetOf<String>()
+        // Deduplicate tags — sing-box requires unique outbound tags; these three are our own outbounds
+        val seenTags = mutableSetOf("auto", "select", "direct")
         for (proxy in proxies) {
             val origTag = proxy.outbound.optString("tag", proxy.tag)
             var tag = origTag
