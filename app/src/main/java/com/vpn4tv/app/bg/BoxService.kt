@@ -452,7 +452,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 outlineOutcomes = emptyList()
                 bridgeSession++
             }
-            // A provider may have mended its key since: every server gets its chance again.
+            // A new session: a server the core refuses is told about again.
             toldLeftOut = emptySet()
             markStage("bridges")
             syncBridges(profile.typed.path)?.let { error ->
