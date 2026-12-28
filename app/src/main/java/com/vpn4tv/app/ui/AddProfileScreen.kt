@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,8 +67,13 @@ fun AddProfileScreen(
     onBack: () -> Unit,
     onProfileAdded: () -> Unit,
     onLanImport: () -> Unit = {},
-    onConnect: (() -> Unit)? = null,
+    onConnect: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val connect by rememberUpdatedState(onConnect)
+    val own = remember { OwnKey(context, scope) { connect() } }
+    LaunchedEffect(own) { own.find() }
     // TV: the code in focus from the start, so TalkBack reads it at once; asked
     // again for a moment, a request during the enter transition is dropped.
     val codeFocus = remember { FocusRequester() }
@@ -84,11 +90,14 @@ fun AddProfileScreen(
     ScreenScaffold(
         title = stringResource(if (rememberBuysInPlay()) R.string.title_buy_or_add_key else R.string.title_add_subscription),
         onBack = onBack,
+        // TV: beside the title. Above the code it took the height the code and the Play terms need, and the line
+        // about the connection was off the screen (seen on the Mi Box, 2026-12-28).
+        actions = { if (Device.isTv) OwnKeyHint(own) },
     ) { padding ->
         AddKeyContent(
             onProfileAdded = onProfileAdded,
             onLanImport = onLanImport,
-            onConnect = onConnect,
+            own = own,
             codeFocus = codeFocus,
             onCodeFocused = { codeFocused = true },
             // Phone and tablet: the bot button and the hints no wider than a
@@ -96,6 +105,110 @@ fun AddProfileScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)
                 .padding(horizontal = if (Device.isTv) 0.dp else 24.dp).readableWidth(ContentWidth.button + 80.dp),
         )
+    }
+}
+
+/**
+ * A key of ours that is on the device already: whoever comes back after paying needs no second one, the same link
+ * works again (a customer's TV, 2026-12-28). The add-key screen says so and refreshes and connects with one button.
+ */
+class OwnKey internal constructor(
+    private val context: android.content.Context,
+    private val scope: CoroutineScope,
+    private val onConnect: () -> Unit,
+) {
+    var key by mutableStateOf<Profile?>(null)
+        private set
+    var renewing by mutableStateOf(false)
+        private set
+
+    /** Why the last try did not work; the line about the connection says it. */
+    var problem by mutableStateOf<String?>(null)
+        private set
+
+    /** Another key is being added or is there: nothing more to say about this one. */
+    var past by mutableStateOf(false)
+
+    suspend fun find() {
+        key = withContext(Dispatchers.IO) {
+            runCatching {
+                val own = ProfileManager.list().filter {
+                    it.typed.type == TypedProfile.Type.Remote && com.vpn4tv.app.converter.HwidService.ownServer(it.typed.remoteURL)
+                }
+                own.firstOrNull { it.id == Settings.selectedProfile } ?: own.firstOrNull()
+            }.getOrNull()
+        }
+    }
+
+    fun renewAndConnect() {
+        val key = key ?: return
+        if (renewing || past) return
+        renewing = true
+        problem = null
+        scope.launch {
+            val why = withContext(Dispatchers.IO) {
+                try {
+                    val outcome = com.vpn4tv.app.converter.SubscriptionUpdater.update(
+                        context, key, mirrorFirst = com.vpn4tv.app.converter.PairingPoller.byMirror,
+                    )
+                    val expire = outcome.userInfo?.expireEpochSec ?: 0
+                    if (expire > 0 && expire * 1000 < System.currentTimeMillis()) {
+                        return@withContext "${key.name}: ${context.getString(R.string.subscription_expired)}"
+                    }
+                    Settings.selectedProfile = key.id
+                    // The VPN this screen has turned off may still be on its way down.
+                    withTimeoutOrNull(30_000) { while (BoxService.globalStatus.value == Status.Stopping) delay(200) }
+                    com.vpn4tv.app.converter.SubscriptionUpdater.applyToRunningService(key, outcome)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("AddProfile", "the key was not refreshed: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+                    context.getString(R.string.error_key_update_failed)
+                }
+            }
+            renewing = false
+            if (why == null) onConnect() else problem = why
+        }
+    }
+}
+
+/** [OwnKey] in words, with its button: one row on TV, for the title's row; one under the other on a phone. */
+@Composable
+private fun OwnKeyHint(own: OwnKey) {
+    if (own.key == null || own.past) return
+    val hint = stringResource(R.string.add_key_already_here)
+    val action = stringResource(R.string.action_refresh_and_connect)
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    if (Device.isTv) {
+        val type = TvMaterialTheme.typography
+        Row(
+            Modifier.padding(start = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // What the title and the button leave: one line or two, of about the same length.
+            TvText(
+                hint, style = type.bodyMedium.copy(lineBreak = LineBreak.Heading), color = color,
+                textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false),
+            )
+            // TalkBack on a TV reads only what has the focus.
+            TvOutlinedButton(
+                onClick = { own.renewAndConnect() },
+                modifier = Modifier.semantics { contentDescription = "$hint $action" },
+                focusedScale = 1.03f,
+            ) {
+                if (own.renewing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else TvText(action, style = type.bodyMedium)
+            }
+        }
+    } else {
+        Text(hint, style = MaterialTheme.typography.bodyMedium, color = color, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { own.renewAndConnect() }, enabled = !own.renewing) {
+            if (own.renewing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(action)
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -114,7 +227,7 @@ fun AddProfileScreen(
 fun AddKeyContent(
     onProfileAdded: () -> Unit,
     onLanImport: () -> Unit,
-    onConnect: (() -> Unit)? = null,
+    own: OwnKey? = null,
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     codeFocus: FocusRequester? = null,
@@ -235,48 +348,8 @@ fun AddKeyContent(
         scope.launch { delay(1000); onProfileAdded() }
     }
 
-    // A key of ours is on the device already: whoever comes back after paying needs no second one, the same link
-    // works again (a customer's TV, 2026-12-28).
-    val ownKey by produceState<com.vpn4tv.app.database.Profile?>(null) {
-        if (onConnect != null) value = withContext(Dispatchers.IO) {
-            runCatching {
-                val own = ProfileManager.list().filter {
-                    it.typed.type == TypedProfile.Type.Remote && com.vpn4tv.app.converter.HwidService.ownServer(it.typed.remoteURL)
-                }
-                own.firstOrNull { it.id == Settings.selectedProfile } ?: own.firstOrNull()
-            }.getOrNull()
-        }
-    }
-    var renewing by remember { mutableStateOf(false) }
-    val expiredText = stringResource(R.string.subscription_expired)
-    val updateFailedText = stringResource(R.string.error_key_update_failed)
-    fun renewAndConnect(key: com.vpn4tv.app.database.Profile) {
-        if (renewing || isAdding || isDone) return
-        renewing = true
-        scope.launch {
-            val problem = withContext(Dispatchers.IO) {
-                try {
-                    val outcome = com.vpn4tv.app.converter.SubscriptionUpdater.update(
-                        context, key, mirrorFirst = com.vpn4tv.app.converter.PairingPoller.byMirror,
-                    )
-                    val expire = outcome.userInfo?.expireEpochSec ?: 0
-                    if (expire > 0 && expire * 1000 < System.currentTimeMillis()) return@withContext "${key.name}: $expiredText"
-                    Settings.selectedProfile = key.id
-                    // The VPN this screen has turned off may still be on its way down.
-                    withTimeoutOrNull(30_000) { while (BoxService.globalStatus.value == Status.Stopping) delay(200) }
-                    com.vpn4tv.app.converter.SubscriptionUpdater.applyToRunningService(key, outcome)
-                    null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w("AddProfile", "the key was not refreshed: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
-                    updateFailedText
-                }
-            }
-            renewing = false
-            if (problem == null) onConnect?.invoke() else status = "error:$problem"
-        }
-    }
+    SideEffect { own?.past = isAdding || isDone }
+    LaunchedEffect(own?.problem) { own?.problem?.let { status = "error:$it" } }
 
     // Both ids at the same time: the QR's and the digits'. Not while a key is being added: a second key for the same
     // code would be taken from the server only to be dropped.
@@ -339,28 +412,72 @@ fun AddKeyContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = verticalArrangement,
     ) {
-        Spacer(Modifier.height(16.dp))
-        ownKey?.takeIf { !isDone && !isAdding }?.let { key ->
-            val hint = stringResource(R.string.add_key_already_here)
-            val action = stringResource(R.string.action_refresh_and_connect)
-            if (Device.isTv) {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvText(hint, style = TvMaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    TvOutlinedButton(onClick = { renewAndConnect(key) }, focusedScale = 1.03f) {
-                        if (renewing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else TvText(action, style = TvMaterialTheme.typography.bodyMedium)
+        val playHere = inPlay && !isDone
+        // TV beside the Play terms: the screen is full to the last line, no height to spare.
+        val tight = playHere && Device.isTv
+        if (!tight) Spacer(Modifier.height(16.dp))
+        if (!Device.isTv) own?.let { OwnKeyHint(it) }
+        val statusText = when {
+            status == "" -> stringResource(
+                when (link) {
+                    com.vpn4tv.app.converter.PairingLink.Connecting -> R.string.add_connecting
+                    com.vpn4tv.app.converter.PairingLink.Connected -> R.string.add_waiting
+                    com.vpn4tv.app.converter.PairingLink.NoConnection -> R.string.add_no_connection
+                },
+            )
+            status == "adding" -> stringResource(R.string.add_adding)
+            status == "done" -> stringResource(R.string.add_success)
+            status == "failed" -> stringResource(R.string.add_failed)
+            status.startsWith("error:") -> status.removePrefix("error:")
+            else -> status // user name from Telegram
+        }
+        val statusColor = when {
+            isDone -> state.connected
+            status.startsWith("error:") || status == "failed" -> state.danger
+            status == "" && link == com.vpn4tv.app.converter.PairingLink.NoConnection -> state.danger
+            userName != null -> colors.primary
+            else -> colors.onSurfaceVariant
+        }
+        // The connection to the server, then the import. Under everything else; [tight]: right under the code, where
+        // the Play terms cannot push it off the screen, the spinner beside the words.
+        val progress: @Composable () -> Unit = {
+            // TalkBack says "Adding the key…", "Key added!" or the error
+            // as it comes, wherever the focus is.
+            val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            val retry: @Composable () -> Unit = {
+                retryInfo?.takeIf { isAdding && it.attempt > 1 }?.let { p ->
+                    val src = if (p.mirror) stringResource(R.string.add_retry_mirror)
+                              else stringResource(R.string.add_retry_primary)
+                    val text = "${stringResource(R.string.add_retry_prefix)} ${p.attempt}/${p.maxAttempts} ($src)"
+                    if (Device.isTv) {
+                        TvText(text, style = TvMaterialTheme.typography.labelSmall, color = state.danger, textAlign = TextAlign.Center)
+                    } else {
+                        Text(text, fontSize = 14.sp, color = state.danger, textAlign = TextAlign.Center)
                     }
-                }
-            } else {
-                Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { renewAndConnect(key) }, enabled = !renewing) {
-                    if (renewing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(action)
+                    if (!tight) Spacer(Modifier.height(8.dp))
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            if (tight) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (isAdding) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    TvText(statusText, style = TvMaterialTheme.typography.bodyMedium, color = statusColor,
+                        textAlign = TextAlign.Center, modifier = announced)
+                }
+                retry()
+            } else {
+                if (isAdding) {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.height(8.dp))
+                }
+                retry()
+                if (Device.isTv) {
+                    TvText(statusText, style = TvMaterialTheme.typography.bodyLarge, color = statusColor,
+                        textAlign = TextAlign.Center, modifier = announced)
+                } else {
+                    Text(statusText, fontSize = 16.sp, color = statusColor, textAlign = TextAlign.Center, modifier = announced)
+                }
+            }
         }
-        val playHere = inPlay && !isDone
         val purchase: @Composable (Modifier) -> Unit = { m ->
             PlayPurchaseSection(onKeyAdded = { keyAdded() }, modifier = m)
         }
@@ -425,7 +542,11 @@ fun AddKeyContent(
                 ) {
                     purchase(Modifier.weight(1f))
                     // The wider column: the code in large digits is about 425 dp.
-                    tvCode(true, Modifier.weight(1.15f))
+                    Column(Modifier.weight(1.15f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        tvCode(true, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(12.dp))
+                        progress()
+                    }
                 }
             } else {
                 tvCode(false, Modifier.fillMaxWidth())
@@ -473,55 +594,9 @@ fun AddKeyContent(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-
-        // Status
-        if (isAdding) {
-            CircularProgressIndicator(modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(8.dp))
-            retryInfo?.let { p ->
-                if (p.attempt > 1) {
-                    val src = if (p.mirror) stringResource(R.string.add_retry_mirror)
-                              else stringResource(R.string.add_retry_primary)
-                    val retry = "${stringResource(R.string.add_retry_prefix)} ${p.attempt}/${p.maxAttempts} ($src)"
-                    if (Device.isTv) {
-                        TvText(retry, style = TvMaterialTheme.typography.labelSmall, color = state.danger, textAlign = TextAlign.Center)
-                    } else {
-                        Text(retry, fontSize = 14.sp, color = state.danger, textAlign = TextAlign.Center)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-            }
-        }
-        val statusText = when {
-            status == "" -> stringResource(
-                when (link) {
-                    com.vpn4tv.app.converter.PairingLink.Connecting -> R.string.add_connecting
-                    com.vpn4tv.app.converter.PairingLink.Connected -> R.string.add_waiting
-                    com.vpn4tv.app.converter.PairingLink.NoConnection -> R.string.add_no_connection
-                },
-            )
-            status == "adding" -> stringResource(R.string.add_adding)
-            status == "done" -> stringResource(R.string.add_success)
-            status == "failed" -> stringResource(R.string.add_failed)
-            status.startsWith("error:") -> status.removePrefix("error:")
-            else -> status // user name from Telegram
-        }
-        val statusColor = when {
-            isDone -> state.connected
-            status.startsWith("error:") || status == "failed" -> state.danger
-            status == "" && link == com.vpn4tv.app.converter.PairingLink.NoConnection -> state.danger
-            userName != null -> colors.primary
-            else -> colors.onSurfaceVariant
-        }
-        // TalkBack says "Adding the key…", "Key added!" or the error
-        // as it comes, wherever the focus is.
-        val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        if (Device.isTv) {
-            TvText(statusText, style = TvMaterialTheme.typography.bodyLarge, color = statusColor,
-                textAlign = TextAlign.Center, modifier = announced)
-        } else {
-            Text(statusText, fontSize = 16.sp, color = statusColor, textAlign = TextAlign.Center, modifier = announced)
+        if (!tight) {
+            Spacer(Modifier.height(24.dp))
+            progress()
         }
 
         // LAN-import fallback: appears with the first sign of no connection to

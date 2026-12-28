@@ -139,10 +139,11 @@ fun ScreenScaffold(
                     title,
                     style = androidx.tv.material3.MaterialTheme.typography.headlineMedium,
                     color = androidx.tv.material3.MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.weight(1f))
+                // Measured after the title: words among the actions wrap in what it leaves (the add-key screen's hint).
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
             }
             Box(Modifier.weight(1f)) { content(PaddingValues(0.dp)) }
