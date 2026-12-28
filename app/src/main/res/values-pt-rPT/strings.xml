@@ -47,7 +47,9 @@
     <string name="servers_empty">Ligue a VPN primeiro para ver os servidores</string>
     <string name="add_scan_qr">ou leia o código QR com o telemóvel</string>
     <string name="add_enter_on_web">ou introduza-o em api.vpn4tv.com</string>
-    <string name="add_waiting">A aguardar o bot do Telegram…</string>
+    <string name="add_connecting">A ligar ao servidor…</string>
+    <string name="add_waiting">Ligado. A aguardar a chave</string>
+    <string name="add_no_connection">Sem ligação: verifique a internet, a data e a hora</string>
     <string name="add_adding">A adicionar a chave…</string>
     <string name="add_retry_mirror">servidor de reserva</string>
     <string name="profile_action_delete">Eliminar</string>

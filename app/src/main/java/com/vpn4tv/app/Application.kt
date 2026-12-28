@@ -154,8 +154,8 @@ class Application : Application() {
             // MatrixTV, Skyworth, Xiaomi MiBox S all hit it (vc50317-50318
             // CreateService cache.db permission denied cluster). Test write
             // access at startup; on failure fall back to internal filesDir.
-            // Self-healing flag: BoxService sets it when sing-box CreateService
-            // throws cache-file permission denied. On next launch we skip
+            // Self-healing flag: BoxService sets it when the core cannot open
+            // its cache file there (CoreStorage.step). On next launch we skip
             // external entirely. Spares us mass-migrating healthy users while
             // still recovering devices whose write_test passed but cache.db
             // open later EACCES'd (Haier multi-user firmware quirk).
@@ -166,17 +166,9 @@ class Application : Application() {
             // stayed in the storage for 40 s and more on two devices and held
             // this Context's lock, behind which the home screen and the VPN's
             // start waited.
-            val storagePrefs = getSharedPreferences("storage", Context.MODE_PRIVATE)
-            val forceInternal = storagePrefs.getBoolean("use_internal", false)
-            val workingDir = if (Build.DEVICE == "BRAVIA_VH2" || forceInternal) {
-                if (forceInternal) Log.i("Application", "Using internal storage (use_internal flag)")
-                baseDir
-            } else {
-                com.vpn4tv.app.bg.CoreStorage.choose(
-                    internal = baseDir,
-                    onLate = { storagePrefs.edit().putBoolean("use_internal", true).commit() },
-                ) { com.vpn4tv.app.bg.CoreStorage.externalIfWritable(this@Application) }
-            }
+            val workingDir = com.vpn4tv.app.bg.CoreStorage.forProcess(
+                this@Application, internal = baseDir, neverExternal = Build.DEVICE == "BRAVIA_VH2",
+            )
             val tempDir = cacheDir.apply { mkdirs() }
             workingDir.mkdirs()
             consumeCrashLog(tempDir)

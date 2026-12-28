@@ -84,15 +84,16 @@ object SubscriptionUpdater {
         if (!configChanged && !bridgesChanged) {
             // Files from before this record existed, or written by something else: the next refresh knows them.
             val now = recordOf(ConfigGenerator.mark(result), servers)
-            if (kept != now) File(ConfigGenerator.serversRecordPath(path)).writeText(now)
+            if (kept != now) com.vpn4tv.app.utils.WholeFiles.write(File(ConfigGenerator.serversRecordPath(path)), now)
             return Stored(configChanged = false, bridgesChanged = false, reordered = false)
         }
         val orderOnly = kept != null && kept == ConfigGenerator.filesMark(path)?.let { recordOf(it, servers) }
         if (orderOnly && running()) {
             return Stored(configChanged = false, bridgesChanged = false, reordered = true)
         }
-        ConfigGenerator.writeAll(path, result)
-        File(ConfigGenerator.serversRecordPath(path)).writeText(recordOf(ConfigGenerator.mark(result), servers))
+        ConfigGenerator.writeAll(
+            path, result, beside = File(ConfigGenerator.serversRecordPath(path)) to recordOf(ConfigGenerator.mark(result), servers),
+        )
         return Stored(configChanged, bridgesChanged, reordered = false)
     }
 

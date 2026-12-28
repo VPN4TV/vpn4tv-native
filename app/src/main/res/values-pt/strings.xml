@@ -163,7 +163,9 @@
     <string name="add_scan_qr">ou leia o código QR com o celular</string>
     <string name="add_enter_on_web">ou digite-o em api.vpn4tv.com</string>
     <string name="open_telegram_bot">Abrir @VPN4TV_Bot</string>
-    <string name="add_waiting">Aguardando o bot do Telegram…</string>
+    <string name="add_connecting">Conectando ao servidor…</string>
+    <string name="add_waiting">Conectado. Aguardando a chave</string>
+    <string name="add_no_connection">Sem conexão: verifique a internet, a data e a hora</string>
     <string name="add_adding">Adicionando a chave…</string>
     <string name="add_success">Chave adicionada!</string>
     <string name="add_failed">Não foi possível adicionar a chave</string>

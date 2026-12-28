@@ -159,21 +159,6 @@ class SavedConfigUpgradeTest {
     }
 
     @Test
-    fun writeAtomicallyReplacesTheWholeFileOrNothing() {
-        val target = File(dir, "7.json").apply { writeText("old") }
-        SavedConfigUpgrade.writeAtomically(target, "new content")
-        assertEquals("new content", target.readText())
-        assertTrue(tempFiles(dir).isEmpty())
-
-        // The rename cannot replace a directory: the old one stays, no temporary file is left.
-        val blocker = File(dir, "8.json").apply { mkdirs() }
-        val failed = runCatching { SavedConfigUpgrade.writeAtomically(blocker, "x") }
-        assertTrue(failed.isFailure)
-        assertTrue(blocker.isDirectory)
-        assertTrue(tempFiles(dir).isEmpty())
-    }
-
-    @Test
     fun theUpgradeHoldsTheSameLockAsTheGeneratorsWrites() {
         val config = install("outline-only", "1")
         val held = java.util.concurrent.CountDownLatch(1)

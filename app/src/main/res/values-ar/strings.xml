@@ -162,7 +162,9 @@
     <string name="add_scan_qr">أو امسح رمز QR بالهاتف</string>
     <string name="add_enter_on_web">أو أدخله على api.vpn4tv.com</string>
     <string name="open_telegram_bot">فتح @VPN4TV_Bot</string>
-    <string name="add_waiting">بانتظار بوت تيليجرام…</string>
+    <string name="add_connecting">جارٍ الاتصال بالخادم…</string>
+    <string name="add_waiting">تم الاتصال. بانتظار المفتاح</string>
+    <string name="add_no_connection">لا يوجد اتصال: تحقّق من الإنترنت والتاريخ والوقت</string>
     <string name="add_adding">جارٍ إضافة المفتاح…</string>
     <string name="add_success">تمت إضافة المفتاح!</string>
     <string name="add_failed">تعذّرت إضافة المفتاح</string>

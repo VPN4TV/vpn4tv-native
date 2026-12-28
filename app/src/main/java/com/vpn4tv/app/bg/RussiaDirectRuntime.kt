@@ -200,7 +200,7 @@ object RussiaDirectRuntime {
 
     /** Whether to start the dns-ru self-check now: once per session, in VPN mode, while dns-ru is in use. */
     fun claimDnsCheck(prepared: Prepared): Boolean =
-        prepared.usesDnsRu && !dnsRuFallback && !Settings.isProxyMode && dnsCheckStarted.compareAndSet(false, true)
+        prepared.usesDnsRu && !dnsRuFallback && !BoxService.proxyMode && dnsCheckStarted.compareAndSet(false, true)
 
     /**
      * A DNS query for a Russian name through the tunnel, as an app's would go:

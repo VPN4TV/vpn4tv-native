@@ -3,8 +3,8 @@ package com.vpn4tv.app.bg
 import android.util.Log
 import com.vpn4tv.app.converter.ConfigGenerator
 import com.vpn4tv.app.converter.ConfigUpgrade
+import com.vpn4tv.app.utils.WholeFiles
 import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -21,8 +21,7 @@ import java.util.concurrent.TimeUnit
  * ([startedWithoutIt]) read its file as it was: once the upgrade has
  * rewritten any file, the running service is reloaded.
  *
- * Each file is replaced atomically (a temporary file in the same directory,
- * then renameTo), under [ConfigGenerator.fileLock] so a refresh writing the
+ * Each file is replaced atomically ([WholeFiles]), under [ConfigGenerator.fileLock] so a refresh writing the
  * same profile is never overwritten. The xray sidecar is rewritten with its
  * config (the bridge's inbound and sing-box's outbound to it change together):
  * the sidecar first, then the config. The pair is not one atomic step, but a
@@ -34,7 +33,6 @@ import java.util.concurrent.TimeUnit
  */
 object SavedConfigUpgrade {
     private const val TAG = "ConfigUpgrade"
-    private const val TEMP_SUFFIX = ".upgrade.tmp"
 
     /**
      * Raised with every change of [ConfigUpgrade]: builds that share a version
@@ -143,8 +141,8 @@ object SavedConfigUpgrade {
                     }
                     result.json == null && result.xray == null -> Outcome.UNCHANGED
                     else -> {
-                        result.xray?.let { writeAtomically(File(ConfigGenerator.xraySidecarPath(path)), it) }
-                        result.json?.let { writeAtomically(file, it) }
+                        result.xray?.let { WholeFiles.write(File(ConfigGenerator.xraySidecarPath(path)), it) }
+                        result.json?.let { WholeFiles.write(file, it) }
                         Log.i(TAG, "$name: ${result.changes.joinToString("; ")}")
                         Outcome.UPGRADED
                     }
@@ -170,25 +168,5 @@ object SavedConfigUpgrade {
     } catch (e: Exception) {
         Log.w(TAG, "${File(path).name}: unreadable, its bridge is left alone: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
         null
-    }
-
-    /**
-     * [text] replaces [target] whole or not at all: written and synced to a
-     * temporary file in the same directory, then renamed over it (rename(2)
-     * within one file system). No java.nio: minSdk 23.
-     */
-    internal fun writeAtomically(target: File, text: String) {
-        val temp = File(target.parentFile, target.name + TEMP_SUFFIX)
-        try {
-            FileOutputStream(temp).use { out ->
-                out.write(text.toByteArray(Charsets.UTF_8))
-                out.flush()
-                out.fd.sync()
-            }
-            if (!temp.renameTo(target)) throw java.io.IOException("rename to ${target.name} failed")
-        } catch (e: Exception) {
-            temp.delete()
-            throw e
-        }
     }
 }

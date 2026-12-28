@@ -770,7 +770,7 @@ private fun ConnectButton(m: HomeModel, onClick: () -> Unit, modifier: Modifier,
  */
 @Composable
 private fun ProxyModeCard(m: HomeModel) {
-    if (m.status != Status.Started || !AppSettings.isProxyMode) return
+    if (m.status != Status.Started || !BoxService.proxyMode) return
     val colors = MaterialTheme.colorScheme
     val address = "SOCKS5 127.0.0.1:${com.vpn4tv.app.constant.ServiceMode.PROXY_PORT}"
     if (Device.isTv) {

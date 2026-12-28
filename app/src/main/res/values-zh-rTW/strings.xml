@@ -169,7 +169,9 @@
     <string name="add_scan_qr">或用手機掃描 QR 碼</string>
     <string name="add_enter_on_web">或在 api.vpn4tv.com 輸入</string>
     <string name="open_telegram_bot">開啟 @VPN4TV_Bot</string>
-    <string name="add_waiting">正在等待 Telegram 機器人…</string>
+    <string name="add_connecting">正在連線至伺服器…</string>
+    <string name="add_waiting">已連線，正在等待金鑰</string>
+    <string name="add_no_connection">無法連線：請檢查網路、日期和時間</string>
     <string name="add_adding">正在新增金鑰…</string>
     <string name="add_success">金鑰已新增！</string>
     <string name="add_failed">新增金鑰失敗</string>

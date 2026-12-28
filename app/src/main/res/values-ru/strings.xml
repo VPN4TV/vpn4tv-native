@@ -115,7 +115,9 @@
     <string name="add_scan_qr">или отсканируйте QR телефоном</string>
     <string name="add_enter_on_web">либо введите его на api.vpn4tv.com</string>
     <string name="open_telegram_bot">Открыть @VPN4TV_Bot</string>
-    <string name="add_waiting">Ожидание Telegram-бота…</string>
+    <string name="add_connecting">Связываемся с сервером…</string>
+    <string name="add_waiting">Связь есть, ждём ключ</string>
+    <string name="add_no_connection">Нет связи: проверьте интернет, дату и время</string>
     <string name="add_adding">Добавление ключа…</string>
     <string name="add_success">Ключ добавлен!</string>
     <string name="add_failed">Ошибка добавления ключа</string>

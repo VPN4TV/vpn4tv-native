@@ -195,7 +195,7 @@ object OutlineDynamicKeys {
 
     fun persist(sidecar: File, text: String) {
         try {
-            sidecar.writeText(text)
+            synchronized(com.vpn4tv.app.converter.ConfigGenerator.fileLock) { com.vpn4tv.app.utils.WholeFiles.write(sidecar, text) }
         } catch (error: Exception) {
             Log.w(TAG, "could not persist the resolved key: ${LogPrivacy.error(error)}")
         }

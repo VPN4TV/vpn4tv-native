@@ -240,20 +240,22 @@ object ConfigGenerator {
      * Convenience helper: writes [singboxJson] to [configPath], plus every
      * sidecar next to it, deleting any stale sidecars when the new result
      * no longer needs them. Call after [generateFull].
+     *
+     * All of them whole or none ([com.vpn4tv.app.utils.WholeFiles]), the config last: a bridge's port is given by its
+     * place in the key, so the config and the files beside it fit only together. [beside]: one more file of the
+     * key that goes with them.
      */
-    fun writeAll(configPath: String, result: Result) = synchronized(fileLock) {
-        File(configPath).writeText(result.singboxJson)
-        writeOrDelete(xraySidecarPath(configPath), result.xrayJson)
-        writeOrDelete(outlineSidecarPath(configPath), result.outlineJson)
-        writeOrDelete(wgSidecarPath(configPath), result.wgJson)
-        writeOrDelete(olcrtcSidecarPath(configPath), result.olcrtcJson)
-        writeOrDelete(ttSidecarPath(configPath), result.ttJson)
-    }
-
-    private fun writeOrDelete(path: String, content: String?) {
-        val f = File(path)
-        if (content != null) f.writeText(content)
-        else if (f.exists()) f.delete()
+    fun writeAll(configPath: String, result: Result, beside: Pair<File, String>? = null) = synchronized(fileLock) {
+        com.vpn4tv.app.utils.WholeFiles.writeAll(
+            listOf(
+                File(xraySidecarPath(configPath)) to result.xrayJson,
+                File(outlineSidecarPath(configPath)) to result.outlineJson,
+                File(wgSidecarPath(configPath)) to result.wgJson,
+                File(olcrtcSidecarPath(configPath)) to result.olcrtcJson,
+                File(ttSidecarPath(configPath)) to result.ttJson,
+                File(configPath) to result.singboxJson,
+            ) + listOfNotNull(beside),
+        )
     }
 
     /**

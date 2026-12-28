@@ -125,8 +125,10 @@ object HwidService {
          * in use are gone, and the tunnel with them.
          */
         pastVpnFirst: Boolean = false,
+        /** The mirror before the main address: it has just answered where the main one has not (PairingPoller). */
+        mirrorFirst: Boolean = false,
     ): SubscriptionResponse {
-        val endpoints = endpointsWithMirror(url)
+        val endpoints = endpointsWithMirror(url).let { if (mirrorFirst) it.reversed() else it }
         if (pastVpnFirst) {
             for ((index, endpoint) in endpoints.withIndex()) {
                 val quick = index == 0 && endpoints.size > 1
@@ -139,8 +141,8 @@ object HwidService {
         val chainThrough = pastVpnNetwork() == null
         var lastError: Exception? = null
         for ((endpointIdx, endpoint) in endpoints.withIndex()) {
-            val isMirror = endpointIdx > 0
-            val quick = !isMirror && endpoints.size > 1
+            val isMirror = endpoint != url
+            val quick = endpointIdx == 0 && endpoints.size > 1
             val attempts = if (quick) PRIMARY_ATTEMPTS else MAX_ATTEMPTS
             val timeoutMs = if (quick) PRIMARY_TIMEOUT_MS else TIMEOUT_MS
             for (attempt in 1..attempts) {
@@ -210,7 +212,7 @@ object HwidService {
     /** Our VPN is up in VPN mode: the app's own traffic goes through the tunnel, and there is a way past it. */
     private fun vpnToGoPast(): Boolean =
         (com.vpn4tv.app.bg.BoxService.globalStatus.value ?: com.vpn4tv.app.constant.Status.Stopped) != com.vpn4tv.app.constant.Status.Stopped &&
-            !com.vpn4tv.app.database.Settings.isProxyMode
+            !com.vpn4tv.app.bg.BoxService.proxyMode
 
     /** The network past the VPN, when there is a VPN to go past and the core was told one. */
     private fun pastVpnNetwork(): android.net.Network? =
@@ -336,6 +338,10 @@ object HwidService {
      */
     fun openConnectionWithDnsFallbackPublic(url: String): HttpURLConnection =
         openConnectionWithDnsFallback(url)
+
+    /** As [openConnectionWithDnsFallbackPublic], by the network under our VPN while that is up ([pastVpnNetwork]). */
+    fun openConnectionPastOurVpn(url: String): HttpURLConnection =
+        openConnectionWithDnsFallback(url, via = pastVpnNetwork())
 
     /** Last-resort anchor for OUR infrastructure. bell.a4e.ar mirrors
      *  api.vpn4tv.com path-for-path (see [endpointsWithMirror]), so both

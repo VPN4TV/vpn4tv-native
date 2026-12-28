@@ -121,8 +121,9 @@ fun AddKeyContent(
     // box's remote waking up no longer does: configChanges in the manifest),
     // and the bot answers the code it was sent; a new code and uuid would leave
     // this screen waiting for ever.
-    val uuid = rememberSaveable { UUID.randomUUID().toString() }
-    val code10 = rememberSaveable { (0 until 10).map { (0..9).random() }.joinToString("") }
+    // The ids themselves outlive the screen: the same ones for half an hour (PairingCode).
+    val uuid = rememberSaveable { com.vpn4tv.app.converter.PairingCode.current(context).uuid }
+    val code10 = rememberSaveable { com.vpn4tv.app.converter.PairingCode.current(context).digits }
     val formattedCode = remember(code10) {
         "${code10[0]} ${code10.substring(1, 4)} ${code10.substring(4, 7)} ${code10.substring(7)}"
     }
@@ -165,11 +166,29 @@ fun AddKeyContent(
     // Retry progress shown in red while subscription fetch is timing out —
     // user sees "Попытка N/10 (через резервный сервер)" instead of a frozen UI.
     var retryInfo by remember { mutableStateOf<com.vpn4tv.app.converter.HwidService.RetryProgress?>(null) }
-    // Consecutive poll iterations where BOTH endpoints were network-unreachable
-    // (ISP blocking our control server / DNS). After a threshold we surface the
-    // LAN-import fallback — the only onboarding path that needs no internet.
-    var pollNetFailures by remember { mutableStateOf(0) }
-    val showLanFallback = pollNetFailures >= 3
+    val poller = remember {
+        com.vpn4tv.app.converter.PairingPoller(ask = com.vpn4tv.app.converter.PairingPoller.Companion::request, addresses = ::pollAddresses)
+    }
+    val link by poller.link.collectAsState()
+    // The ids count as seen for as long as they are on the screen.
+    LaunchedEffect(uuid) {
+        while (true) {
+            com.vpn4tv.app.converter.PairingCode.seen(context, com.vpn4tv.app.converter.PairingCode(uuid, code10))
+            delay(60_000)
+        }
+    }
+    // No connection to our server (the provider blocks it, no internet, a wrong date), or half a minute without an
+    // answer of it: the import over the local network is offered, the only way in that needs no internet. It goes
+    // when the connection is there, but not from under the remote's focus.
+    var lanFocused by remember { mutableStateOf(false) }
+    var showLanFallback by remember { mutableStateOf(false) }
+    LaunchedEffect(link, lanFocused) {
+        when (link) {
+            com.vpn4tv.app.converter.PairingLink.Connected -> if (!lanFocused) showLanFallback = false
+            com.vpn4tv.app.converter.PairingLink.NoConnection -> showLanFallback = true
+            com.vpn4tv.app.converter.PairingLink.Connecting -> { delay(30_000); showLanFallback = true }
+        }
+    }
 
     // Disconnect any active session before we start polling. A user adding
     // a SECOND subscription was seeing "бесконечное ожидание" because the
@@ -183,100 +202,71 @@ fun AddKeyContent(
         }
     }
 
-    // Force poll on app resume (after returning from Telegram)
+    // Asked anew when the app comes back (after Telegram on a phone): a question that was open while Android held
+    // the app frozen is dead, and the server gives a key again for three minutes.
+    var resumes by remember { mutableIntStateOf(0) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
+        var shown = false
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            // Not while an import runs: the server's copy would only be dropped.
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !isDone && !importStarted.get()) {
-                scope.launch(Dispatchers.IO) {
-                    val outcome = pollServer(uuid)
-                    if (outcome is PollOutcome.Data) {
-                        handlePollResponse(outcome.json, context, scope,
-                            onUserInfo = { name -> userName = name; status = name },
-                            onConfig = onConfig@{ configs ->
-                                if (!mayImport(configs)) return@onConfig
-                                isAdding = true; status = "adding"
-                                scope.launch(Dispatchers.IO) {
-                                    var errorMsg = ""
-                                    val added = processConfigs(
-                                        context, configs, userName,
-                                        onError = { errorMsg = it },
-                                        onProgress = { retryInfo = it },
-                                    )
-                                    withContext(Dispatchers.Main) {
-                                        retryInfo = null
-                                        if (added) { isDone = true; status = "done"; delay(1000); onProfileAdded() }
-                                        else { importFailed(configs); isAdding = false; status = if (errorMsg.isNotEmpty()) "error:$errorMsg" else "failed" }
-                                    }
-                                }
-                            }
-                        )
-                    }
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                if (shown) {
+                    poller.startAnew()
+                    resumes++
                 }
+                shown = true
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Polling both UUID and code
-    DisposableEffect(Unit) {
-        val job = scope.launch {
-            val onConfigArrived: (List<String>) -> Unit = onConfigArrived@{ configs ->
-                if (!mayImport(configs)) return@onConfigArrived
-                isAdding = true
-                status = "adding"
-                scope.launch(Dispatchers.IO) {
-                    var errorMsg = ""
-                    val added = processConfigs(
-                        context, configs, userName,
-                        onError = { errorMsg = it },
-                        onProgress = { retryInfo = it },
-                    )
-                    withContext(Dispatchers.Main) {
-                        retryInfo = null
-                        if (added) {
-                            isDone = true
-                            status = "done"
-                            delay(1000)
-                            onProfileAdded()
-                        } else {
-                            importFailed(configs)
-                            isAdding = false
-                            status = if (errorMsg.isNotEmpty()) "error:$errorMsg" else "failed"
-                        }
+    fun keyAdded() {
+        com.vpn4tv.app.converter.PairingCode.used(context)
+        isDone = true
+        status = "done"
+        scope.launch { delay(1000); onProfileAdded() }
+    }
+
+    // Both ids at the same time: the QR's and the digits'. Not while a key is being added: a second key for the same
+    // code would be taken from the server only to be dropped.
+    LaunchedEffect(resumes, isDone, isAdding) {
+        if (isDone || isAdding) return@LaunchedEffect
+        // Not through a tunnel that is being taken down: a connection made there breaks a moment later.
+        withTimeoutOrNull(5_000) { while (BoxService.globalStatus.value != Status.Stopped) delay(100) }
+        val onConfigArrived: (List<String>) -> Unit = onConfigArrived@{ configs ->
+            if (!mayImport(configs)) return@onConfigArrived
+            isAdding = true
+            status = "adding"
+            // Not a child of the questions: the import goes on when they start anew.
+            scope.launch(Dispatchers.IO) {
+                var errorMsg = ""
+                val added = processConfigs(
+                    context, configs, userName,
+                    onError = { errorMsg = it },
+                    onProgress = { retryInfo = it },
+                )
+                withContext(Dispatchers.Main) {
+                    retryInfo = null
+                    if (added) {
+                        keyAdded()
+                    } else {
+                        importFailed(configs)
+                        isAdding = false
+                        status = if (errorMsg.isNotEmpty()) "error:$errorMsg" else "failed"
                     }
                 }
             }
-            while (isActive && !isDone) {
-                val uuidOutcome = pollServer(uuid)
-                if (uuidOutcome is PollOutcome.Data) {
-                    handlePollResponse(uuidOutcome.json, context, scope,
+        }
+        for (id in listOf(uuid, code10)) {
+            launch {
+                poller.listen(id) { json ->
+                    handlePollResponse(json, context, scope,
                         onUserInfo = { name -> userName = name; status = name },
                         onConfig = onConfigArrived)
                 }
-
-                val codeOutcome = if (!isDone) pollServer(code10) else PollOutcome.Empty
-                if (codeOutcome is PollOutcome.Data) {
-                    handlePollResponse(codeOutcome.json, context, scope,
-                        onUserInfo = { name -> userName = name; status = name },
-                        onConfig = onConfigArrived)
-                }
-
-                // Count an iteration as a network failure only when BOTH polls
-                // failed to reach any endpoint — a single mirror hiccup doesn't
-                // trip the LAN fallback. Any successful contact resets it.
-                if (uuidOutcome is PollOutcome.NetworkError && codeOutcome is PollOutcome.NetworkError) {
-                    pollNetFailures++
-                } else {
-                    pollNetFailures = 0
-                }
-
-                delay(5000) // Poll every 5 seconds
             }
         }
-        onDispose { job.cancel() }
     }
 
     // QR encoding + ICU charset init can block main thread >5s on slow
@@ -302,11 +292,7 @@ fun AddKeyContent(
         Spacer(Modifier.height(16.dp))
         val playHere = inPlay && !isDone
         val purchase: @Composable (Modifier) -> Unit = { m ->
-            PlayPurchaseSection(onKeyAdded = {
-                isDone = true
-                status = "done"
-                scope.launch { delay(1000); onProfileAdded() }
-            }, modifier = m)
+            PlayPurchaseSection(onKeyAdded = { keyAdded() }, modifier = m)
         }
         if (playHere && !Device.isTv) {
             purchase(Modifier)
@@ -438,7 +424,13 @@ fun AddKeyContent(
             }
         }
         val statusText = when {
-            status == "" -> stringResource(R.string.add_waiting)
+            status == "" -> stringResource(
+                when (link) {
+                    com.vpn4tv.app.converter.PairingLink.Connecting -> R.string.add_connecting
+                    com.vpn4tv.app.converter.PairingLink.Connected -> R.string.add_waiting
+                    com.vpn4tv.app.converter.PairingLink.NoConnection -> R.string.add_no_connection
+                },
+            )
             status == "adding" -> stringResource(R.string.add_adding)
             status == "done" -> stringResource(R.string.add_success)
             status == "failed" -> stringResource(R.string.add_failed)
@@ -448,6 +440,7 @@ fun AddKeyContent(
         val statusColor = when {
             isDone -> state.connected
             status.startsWith("error:") || status == "failed" -> state.danger
+            status == "" && link == com.vpn4tv.app.converter.PairingLink.NoConnection -> state.danger
             userName != null -> colors.primary
             else -> colors.onSurfaceVariant
         }
@@ -461,7 +454,7 @@ fun AddKeyContent(
             Text(statusText, fontSize = 16.sp, color = statusColor, textAlign = TextAlign.Center, modifier = announced)
         }
 
-        // LAN-import fallback: appears only after repeated failures to reach
+        // LAN-import fallback: appears with the first sign of no connection to
         // our control server (ISP blocking the bot API / DNS). The Telegram
         // funnel stays primary; this is the escape hatch so a blocked user
         // isn't dead-ended on the very first screen.
@@ -476,7 +469,7 @@ fun AddKeyContent(
                 Spacer(Modifier.height(8.dp))
                 TvOutlinedButton(
                     onClick = onLanImport,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp).onFocusChanged { lanFocused = it.hasFocus },
                     focusedScale = 1.03f,
                     fillWidth = true,
                 ) {
@@ -539,44 +532,16 @@ private fun CodeCard(code: String, size: androidx.compose.ui.unit.TextUnit, modi
     }
 }
 
-// Distinguishes "no data yet" (server reachable, nothing queued) from
-// "couldn't reach any endpoint" (ISP blocking us) so the caller can decide
-// when to surface the LAN-import fallback.
-private sealed class PollOutcome {
-    data class Data(val json: JSONObject) : PollOutcome()
-    object Empty : PollOutcome()        // reached server, type=timeout / nothing
-    object NetworkError : PollOutcome() // every endpoint threw
-}
-
-private suspend fun pollServer(id: String): PollOutcome {
-    return withContext(Dispatchers.IO) {
-        // redeliver=1: the server keeps a key it handed out for 3 minutes and
-        // gives it again to this id's next poll (an answer can be lost on the
-        // way, as on a frozen iPhone app, 2026-11-08); safe with importStarted.
-        // src=gp: this device buys in Play, so the bot shows its setup-first answer to the 10 digits typed by
-        // hand as well (the head keeps the mark for a day); src=nb: Play sells nothing in its country, the bot
-        // answers with its prices.
-        val src = PlayBilling.pollSource(PlayBilling.knownCountry())
-        val primaryUrl = "https://api.vpn4tv.com/poll?uuid=$id&redeliver=1$src"
-        val endpoints = com.vpn4tv.app.converter.HwidService.endpointsWithMirror(primaryUrl)
-        var reachedAny = false
-        for (url in endpoints) {
-            try {
-                val conn = com.vpn4tv.app.converter.HwidService
-                    .openConnectionWithDnsFallbackPublic(url)
-                conn.connectTimeout = 30000
-                conn.readTimeout = 30000
-                val response = conn.inputStream.bufferedReader().readText()
-                conn.disconnect()
-                reachedAny = true
-                val json = JSONObject(response)
-                if (json.optString("type") != "timeout") return@withContext PollOutcome.Data(json)
-            } catch (_: Exception) {
-                // try next endpoint (mirror)
-            }
-        }
-        if (reachedAny) PollOutcome.Empty else PollOutcome.NetworkError
-    }
+/** Where an id is asked for: our server and its mirror. */
+private fun pollAddresses(id: String): List<String> {
+    // redeliver=1: the server keeps a key it handed out for 3 minutes and
+    // gives it again to this id's next poll (an answer can be lost on the
+    // way, as on a frozen iPhone app, 2026-11-08); safe with importStarted.
+    // src=gp: this device buys in Play, so the bot shows its setup-first answer to the 10 digits typed by
+    // hand as well (the head keeps the mark for a day); src=nb: Play sells nothing in its country, the bot
+    // answers with its prices.
+    val src = PlayBilling.pollSource(PlayBilling.knownCountry())
+    return com.vpn4tv.app.converter.HwidService.endpointsWithMirror("https://api.vpn4tv.com/poll?uuid=$id&redeliver=1$src")
 }
 
 private fun handlePollResponse(
@@ -623,7 +588,9 @@ private suspend fun processConfigs(
         for (config in configs) {
             val trimmed = config.trim()
             if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                val sub = com.vpn4tv.app.converter.HwidService.fetchSubscription(context, trimmed, onProgress)
+                val sub = com.vpn4tv.app.converter.HwidService.fetchSubscription(
+                    context, trimmed, onProgress, mirrorFirst = com.vpn4tv.app.converter.PairingPoller.byMirror,
+                )
                 allContent.appendLine(sub.body)
                 if (remoteUrl.isEmpty()) {
                     remoteUrl = trimmed
@@ -697,6 +664,10 @@ private suspend fun processConfigs(
                 typed.lastUpdated = java.util.Date()
             }
         )
+
+        // The key is there: its ids end now, whether or not the screen is still there to say so. The server gives
+        // the same key again for three minutes, and a screen opened anew would add it twice.
+        com.vpn4tv.app.converter.PairingCode.used(context)
 
         // Always switch the active profile to the freshly-added one. Users
         // who add a second subscription expect the TV to start using it

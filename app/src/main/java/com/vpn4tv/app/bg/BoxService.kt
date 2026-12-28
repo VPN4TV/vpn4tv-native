@@ -93,6 +93,18 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         private val OUTLINE_AGAIN_PAUSES_MS = listOf(5_000L, 15_000L)
         val globalStatus = MutableLiveData(Status.Stopped)
 
+        // What the service that runs now is: ProxyService or VPNService.
+        @Volatile private var runsAsProxy = false
+
+        /**
+         * Proxy mode as it is now: that of the service that runs, else the setting's. The setting may be changed
+         * while a service runs and counts from the next start on: read at a reload, it gave a ProxyService a config
+         * with a tun, which that service cannot make («configure tun interface: invalid argument», reports 7J2JJB
+         * and TWPSDK), and would take a VPNService's tunnel away without a word.
+         */
+        val proxyMode: Boolean
+            get() = if (globalStatus.value == Status.Stopped) Settings.isProxyMode else runsAsProxy
+
         /** Why the last start failed or the VPN stopped by itself: the line under the status on Home. */
         val lastError = MutableLiveData<ServiceError?>(null)
 
@@ -489,21 +501,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             } catch (e: Exception) {
                 Log.e(TAG, "startOrReloadService FAILED: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
                 lastError.postValue(ServiceError.of(Alert.CreateService, e.message))
-                // Self-heal: external-storage cache-file EACCES on multi-user TV.
-                // Set flag so next launch uses internal filesDir, then kill the
-                // process — Android restarts it on the next user tap.
-                val msg = e.message.orEmpty()
-                if ((msg.contains("cache-file") || msg.contains("cache_file")) && msg.contains("permission denied")) {
-                    Log.w(TAG, "Detected cache-file EACCES, switching to internal storage on next launch")
-                    Application.application
-                        .getSharedPreferences("storage", android.content.Context.MODE_PRIVATE)
-                        .edit().putBoolean("use_internal", true).commit()
-                    stopAndAlert(Alert.CreateService, "${e.message} (restarting with internal storage)", ServiceError.Reason.Restarting)
-                    kotlinx.coroutines.delay(2000)
-                    com.vpn4tv.app.utils.ExitReasons.markSelfRestart(Application.application)
-                    android.os.Process.killProcess(android.os.Process.myPid())
-                    return
-                }
+                if (restartForInternalStorage(e.message)) return
                 // A start that fails with "Russia direct" is retried without
                 // it; if that fails too, the block was not the cause and the
                 // error is the one the user saw before.
@@ -879,6 +877,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             // As in startService: without "Russia direct" once more, unless the
             // block was not in or the service is going away.
             val fallback = RussiaDirectRuntime.torrentsOnly(base, "session")
+            if (reloadable() && restartForInternalStorage(e.message)) return
             if (routed.content == base || routed.content == fallback || !reloadable()) {
                 RussiaDirectRuntime.onStopped(Application.application)
                 failReload(Alert.CreateService, e.message)
@@ -1006,12 +1005,30 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         }
     }
 
+    /**
+     * True when the core could not open its own file on external storage: its files go to internal storage from now
+     * on, and the app ends its process, since a process keeps the folder it started with. The user is told to
+     * connect again.
+     */
+    private suspend fun restartForInternalStorage(error: String?): Boolean {
+        if (CoreStorage.step(error) != CoreStorage.Step.Internal) return false
+        Log.w(TAG, "the core cannot open its file on external storage, internal storage from the next launch on")
+        SupportNotes.add("core file on external storage: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(error)}; internal storage from now on")
+        CoreStorage.useInternal(Application.application)
+        stopAndAlert(Alert.CreateService, "$error (restarting with internal storage)", ServiceError.Reason.Restarting)
+        kotlinx.coroutines.delay(2000)
+        com.vpn4tv.app.utils.ExitReasons.markSelfRestart(Application.application)
+        android.os.Process.killProcess(android.os.Process.myPid())
+        return true
+    }
+
     /** The core started or reloaded with [config]; [WifiRules] follows it first. */
     private fun startCore(config: String) {
         // Every start and reload tries all the servers: a refresh may have mended one the core refused before.
         var attempt = config
         var leftOut = 0
         var tell = false
+        var renewed = false
         while (true) {
             WifiRules.inConfig = WifiRules.inText(attempt)
             BridgeCheck.ports = BridgeCheck.portsOf(attempt)
@@ -1022,6 +1039,15 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             } catch (e: Exception) {
                 // Disconnect pressed meanwhile: not once more up only to go down.
                 if (closing) throw e
+                // Its own file on internal storage is damaged or held: once more with a new one.
+                if (!renewed && CoreStorage.step(e.message) == CoreStorage.Step.Renew) {
+                    renewed = true
+                    if (CoreStorage.renew()) {
+                        Log.w(TAG, "the core cannot open its file, making a new one: ${e.message}")
+                        SupportNotes.add("core file: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(e.message)}; a new one made")
+                        continue
+                    }
+                }
                 // One server the core cannot set up used to end the whole start (report 3UAWQN): once more without it.
                 val index = OutboundSkip.failedIndex(e.message) ?: throw e
                 if (leftOut >= OutboundSkip.MAX) throw e
@@ -1252,6 +1278,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             RestartService.sync(service)
             return Service.START_NOT_STICKY
         }
+        runsAsProxy = service is ProxyService
         status.value = Status.Starting
 
         // Android 14 gives a foreground service only 5 seconds between
@@ -1804,14 +1831,14 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         // FakeDNS off-switch: user toggle off, proxy mode (no TUN to map fake
         // IPs back), or the post-connect health check auto-disabled it because
         // the fakeip path is broken on this network.
-        if (!Settings.fakeDns || Settings.isProxyMode || fakeDnsAutoDisabled) {
+        if (!Settings.fakeDns || proxyMode || fakeDnsAutoDisabled) {
             try {
                 content = stripFakeDns(content)
             } catch (e: Exception) {
                 Log.w(TAG, "FakeDNS strip failed, keeping config as-is: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
             }
         }
-        if (Settings.isProxyMode) {
+        if (proxyMode) {
             // Swap TUN for a SOCKS5 listener; may throw → fatal (caller alerts).
             content = rewriteConfigForProxyMode(content)
         } else {
@@ -2062,7 +2089,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
         val how = HashMap<String, String>()
         // A reload while the tunnel is up asks past it, as the start asked before it was there.
-        val via = if (globalStatus.value == Status.Started && !Settings.isProxyMode) DefaultNetworkMonitor.defaultNetwork else null
+        val via = if (globalStatus.value == Status.Started && !proxyMode) DefaultNetworkMonitor.defaultNetwork else null
         val resolved = com.vpn4tv.app.converter.HwidService.preResolveHosts(
             com.vpn4tv.app.Application.application, hosts, how = how, via = via,
         )

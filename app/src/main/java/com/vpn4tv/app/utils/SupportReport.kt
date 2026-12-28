@@ -226,7 +226,9 @@ object SupportReport {
         }
         line {
             val alwaysOn = BoxService.alwaysOn.value?.let { if (it.lockdown) ", always-on with lockdown" else ", always-on" }.orEmpty()
-            "vpn: ${status.name.lowercase(Locale.US)}, mode ${Settings.serviceMode}$alwaysOn"
+            val mode = if (BoxService.proxyMode) "proxy" else "vpn"
+            val next = if (BoxService.proxyMode != Settings.isProxyMode) " (the other from the next start on)" else ""
+            "vpn: ${status.name.lowercase(Locale.US)}, mode $mode$next$alwaysOn"
         }
         line {
             BoxService.lastError.value?.let { error ->
@@ -400,7 +402,7 @@ object SupportReport {
         }
         val (network, way) = when {
             status == Status.Stopped -> null to "asked without the VPN"
-            Settings.isProxyMode -> null to "asked the app's usual way (proxy mode)"
+            BoxService.proxyMode -> null to "asked the app's usual way (proxy mode)"
             else -> DefaultNetworkMonitor.defaultNetwork?.let { it to "asked past the VPN" }
                 ?: (null to "asked through the VPN (the core was told no network)")
         }

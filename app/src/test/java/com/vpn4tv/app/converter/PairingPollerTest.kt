@@ -1,0 +1,289 @@
+package com.vpn4tv.app.converter
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The tests hold both ends: every request comes to [calls], and the test says when it connects and what it gets. So
+ * what happens first is the test's to say, not the machine's speed.
+ */
+class PairingPollerTest {
+    private val api = "https://api/"
+    private val bell = "https://bell/"
+    private val nothing = """{"type":"timeout"}"""
+    private val key = """{"type":"vpn_config_processed","config":["https://api/configs/1/x"]}"""
+    private val name = """{"type":"user_info","data":{"first_name":"A"}}"""
+
+    private class Call(val url: String, val connect: () -> Unit) {
+        val reply = CompletableDeferred<String>()
+        val letGo = CompletableDeferred<Unit>()
+        fun fails() { reply.completeExceptionally(IOException("reset")) }
+    }
+
+    private val calls = Channel<Call>(Channel.UNLIMITED)
+    private val working = PairingPoller.Working()
+
+    /** Long limits unless a test is about them: 700 ms is far more than a loaded machine holds a test up. */
+    private fun poller(joinMs: Long = 60_000, steadyMs: Long = 1, silentMs: Long = 60_000, pauseMs: Long = 1, longPauseMs: Long = 1) =
+        PairingPoller(
+            ask = { url, connected ->
+                val call = Call(url, connected)
+                calls.send(call)
+                try {
+                    call.reply.await()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    call.letGo.complete(Unit)
+                    throw e
+                }
+            },
+            addresses = { id -> listOf(api + id, bell + id) },
+            working = working,
+            joinAfterMs = joinMs, steadyAfterMs = steadyMs, silentAfterMs = silentMs, pauseMs = pauseMs, longPauseMs = longPauseMs,
+        )
+
+    private fun run(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(20_000, block) }
+
+    private suspend fun next(url: String): Call = calls.receive().also { assertEquals(url, it.url) }
+
+    @Test
+    fun theMainAddressThatConnectsIsAskedAlone() = run {
+        val poller = poller(joinMs = 700)
+        val answer = async { poller.poll("a") }
+        val call = next(api + "a")
+        call.connect()
+        delay(900)
+        assertNull("the mirror is not needed", calls.tryReceive().getOrNull())
+        assertEquals(PairingLink.Connected, poller.link.value)
+        call.reply.complete(nothing)
+        assertEquals(PairingPoller.Answer.Nothing, answer.await())
+        assertEquals(0, working.place)
+    }
+
+    @Test
+    fun aSilentMainAddressIsJoinedByTheMirrorAndLetGoOfOnceThatAnswers() = run {
+        val poller = poller(joinMs = 20)
+        val answer = async { poller.poll("a") }
+        val main = next(api + "a")
+        val mirror = next(bell + "a")
+        mirror.connect()
+        mirror.reply.complete(nothing)
+        assertEquals(PairingPoller.Answer.Nothing, answer.await())
+        main.letGo.await()
+        // An empty answer is an answer: from now on the mirror first, for the other id as well.
+        assertEquals(1, working.place)
+        val second = async { poller.poll("b") }
+        next(bell + "b").reply.complete(key)
+        assertTrue(second.await() is PairingPoller.Answer.Data)
+    }
+
+    @Test
+    fun aSlowMainAddressIsNotGivenUp() = run {
+        val answer = async { poller(joinMs = 20).poll("a") }
+        val main = next(api + "a")
+        val mirror = next(bell + "a")
+        // It connects after the mirror has joined, and answers first.
+        main.connect()
+        main.reply.complete(key)
+        assertTrue(answer.await() is PairingPoller.Answer.Data)
+        mirror.letGo.await()
+        assertEquals(0, working.place)
+    }
+
+    @Test
+    fun anAddressThatFailsHandsOverAtOnce() = run {
+        val answer = async { poller().poll("a") }
+        next(api + "a").fails()
+        next(bell + "a").reply.complete(nothing)
+        assertEquals(PairingPoller.Answer.Nothing, answer.await())
+        assertEquals(1, working.place)
+    }
+
+    @Test
+    fun aPageOfTheNetworksOwnIsNoAnswer() = run {
+        val answer = async { poller().poll("a") }
+        next(api + "a").run { connect(); reply.complete("<html>Please log in</html>") }
+        next(bell + "a").reply.complete(key)
+        assertTrue(answer.await() is PairingPoller.Answer.Data)
+    }
+
+    @Test
+    fun theMirrorThatFailedIsAskedAgainWhileTheMainAddressIsSilent() = run {
+        val answer = async { poller(joinMs = 20).poll("a") }
+        val main = next(api + "a")
+        next(bell + "a").run { connect(); fails() }
+        next(bell + "a").fails()
+        next(bell + "a").run { connect(); reply.complete(key) }
+        assertTrue(answer.await() is PairingPoller.Answer.Data)
+        main.letGo.await()
+        assertNull("one question at a time for an address", calls.tryReceive().getOrNull())
+    }
+
+    @Test
+    fun theMirrorThatWorkedAndFailsIsAskedAgainWhileTheMainAddressIsSilent() = run {
+        // Our server restarts while the mirror is the first to be asked (seen on an emulator, 2026-12-28).
+        working.place = 1
+        val answer = async { poller().poll("a") }
+        next(bell + "a").run { connect(); fails() }
+        val main = next(api + "a")
+        next(bell + "a").run { connect(); reply.complete(key) }
+        assertTrue(answer.await() is PairingPoller.Answer.Data)
+        main.letGo.await()
+    }
+
+    @Test
+    fun anAddressThatFailsIsLeftAloneWhileTheOtherHoldsTheQuestion() = run {
+        val answer = async { poller(longPauseMs = 200).poll("a") }
+        next(api + "a").fails()
+        val mirror = next(bell + "a")
+        mirror.connect()
+        delay(600)
+        assertNull(calls.tryReceive().getOrNull())
+        mirror.reply.complete(nothing)
+        assertEquals(PairingPoller.Answer.Nothing, answer.await())
+    }
+
+    @Test
+    fun theMirrorAskedAfterAFailureIsNotAskedOnceMoreWhenItsTimeToJoinComes() = run {
+        val answer = async { poller(joinMs = 300, longPauseMs = 60_000).poll("a") }
+        next(api + "a").fails()
+        val mirror = next(bell + "a")
+        delay(600)
+        assertNull(calls.tryReceive().getOrNull())
+        mirror.reply.complete(nothing)
+        answer.await()
+    }
+
+    @Test
+    fun noAddressAnswers() = run {
+        val poller = poller()
+        val answer = async { poller.poll("a") }
+        next(api + "a").fails()
+        next(bell + "a").fails()
+        assertEquals(PairingPoller.Answer.Unreachable, answer.await())
+        assertEquals(PairingLink.NoConnection, poller.link.value)
+    }
+
+    @Test
+    fun ourServersOwnErrorIsNotTheUsersConnection() = run {
+        // Both addresses are reached and answer 502 at once, round after round, while our server restarts.
+        val poller = poller(steadyMs = 60_000)
+        repeat(3) {
+            val answer = async { poller.poll("a") }
+            next(api + "a").run { connect(); fails() }
+            next(bell + "a").run { connect(); fails() }
+            assertEquals(PairingPoller.Answer.Unreachable, answer.await())
+            assertEquals(PairingLink.Connecting, poller.link.value)
+        }
+    }
+
+    @Test
+    fun aLongSilenceIsSaidWhileTheQuestionGoesOn() = run {
+        val poller = poller(joinMs = 10, silentMs = 50)
+        assertEquals(PairingLink.Connecting, poller.link.value)
+        val answer = async { poller.poll("a") }
+        next(api + "a")
+        val mirror = next(bell + "a")
+        poller.link.first { it == PairingLink.NoConnection }
+        mirror.connect()
+        poller.link.first { it == PairingLink.Connected }
+        mirror.reply.complete(nothing)
+        answer.await()
+        assertEquals(PairingLink.Connected, poller.link.value)
+        poller.startAnew()
+        assertEquals(PairingLink.Connecting, poller.link.value)
+    }
+
+    @Test
+    fun oneIdWithoutAConnectionDoesNotHideTheOthers() = run {
+        val poller = poller()
+        val first = launch { poller.poll("a") }
+        next(api + "a").connect()
+        poller.link.first { it == PairingLink.Connected }
+        val second = async { poller.poll("b") }
+        next(api + "b").fails()
+        next(bell + "b").fails()
+        assertEquals(PairingPoller.Answer.Unreachable, second.await())
+        assertEquals(PairingLink.Connected, poller.link.value)
+        first.cancelAndJoin()
+    }
+
+    @Test
+    fun aConnectionThatComesAfterTheAnswerCountsForNothing() = run {
+        // Up to Android 7 a connect goes on after it has been let go of.
+        val poller = poller(joinMs = 20)
+        val answer = async { poller.poll("a") }
+        val main = next(api + "a")
+        next(bell + "a").reply.complete(nothing)
+        answer.await()
+        main.letGo.await()
+        main.connect()
+        val lost = async { poller.poll("a") }
+        next(bell + "a").fails()
+        next(api + "a").fails()
+        lost.await()
+        assertEquals("nothing stands", PairingLink.NoConnection, poller.link.value)
+    }
+
+    @Test
+    fun bothIdsAreListenedToAtTheSameTimeAndAskedAgainAfterEveryAnswer() = run {
+        val poller = poller()
+        val got = Channel<String>(Channel.UNLIMITED)
+        val listeners = listOf("uuid", "digits").map { id -> launch { poller.listen(id) { got.send("$id ${it.optString("type")}") } } }
+        val first = listOf(calls.receive(), calls.receive()).associateBy { it.url }
+        assertEquals(setOf(api + "uuid", api + "digits"), first.keys)
+        first.getValue(api + "digits").reply.complete(name)
+        assertEquals("digits user_info", got.receive())
+        next(api + "digits").reply.complete(nothing)
+        next(api + "digits").reply.complete(key)
+        assertEquals("digits vpn_config_processed", got.receive())
+        val open = next(api + "digits")
+        listeners.forEach { it.cancelAndJoin() }
+        open.letGo.await()
+        first.getValue(api + "uuid").letGo.await()
+        assertNull(got.tryReceive().getOrNull())
+    }
+
+    @Test
+    fun theRequestItselfConnectsOnlyWithTlsAndLetsGoWhenCancelled() = run {
+        // A server that takes the connection and never says a word: what a network does that drops the handshake.
+        ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val taken = CountDownLatch(1)
+            val closed = CountDownLatch(1)
+            Thread {
+                runCatching {
+                    server.accept().use { socket ->
+                        taken.countDown()
+                        val input = socket.getInputStream()
+                        while (input.read() >= 0) { /* the client's hello */ }
+                    }
+                }
+                closed.countDown()
+            }.apply { isDaemon = true }.start()
+            val connected = AtomicBoolean(false)
+            val request = launch { PairingPoller.request("https://127.0.0.1:${server.localPort}/poll?uuid=x") { connected.set(true) } }
+            while (!taken.await(20, TimeUnit.MILLISECONDS)) delay(20)
+            delay(300)
+            assertFalse("a TCP connection alone is no connection to our server", connected.get())
+            request.cancelAndJoin()
+            assertTrue("the connection is closed", closed.await(5, TimeUnit.SECONDS))
+        }
+    }
+}

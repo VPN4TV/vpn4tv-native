@@ -85,4 +85,52 @@ class CoreStorageTest {
         assertSame(internal, dir)
         assertFalse(late)
     }
+
+    @Test
+    fun everyErrorOfTheCoresFileHasAStep() {
+        val folder = "/storage/emulated/0/Android/data/com.vpn4tv.hiddify/files"
+        // Report QQ8LT4 (DEXP, Android 7.1.1) on two days, the multi-user TVs, a file held by an earlier process.
+        for (error in listOf(
+            "start or reload service: initialize cache-file: no such device",
+            "start or reload service: initialize cache-file: write $folder/cache.db: illegal seek",
+            "start or reload service: initialize cache-file: open $folder/cache.db: permission denied",
+            "start or reload service: initialize cache-file: timeout",
+        )) {
+            assertEquals(error, CoreStorage.Step.Internal, CoreStorage.step(error, external = true))
+            assertEquals(error, CoreStorage.Step.Renew, CoreStorage.step(error, external = false))
+        }
+    }
+
+    @Test
+    fun otherErrorsAndAFullStorageHaveNone() {
+        for (error in listOf(
+            null,
+            "start or reload service: initialize outbound[3]: invalid public_key",
+            "start or reload service: start inbound/tun[tun-in]: configure tun interface: permission denied",
+            "start or reload service: initialize cache-file: open /data/user/0/com.vpn4tv.hiddify/files/cache.db: no space left on device",
+        )) {
+            assertEquals(error, null, CoreStorage.step(error, external = true))
+            assertEquals(error, null, CoreStorage.step(error, external = false))
+        }
+    }
+
+    @Test
+    fun theCoresFileIsTakenAwayOnceAndNothingElse() {
+        val folder = java.nio.file.Files.createTempDirectory("core").toFile()
+        try {
+            val file = File(folder, "cache.db").apply { writeText("cut") }
+            val other = File(folder, "1.json").apply { writeText("{}") }
+            CoreStorage.remember(folder, onExternal = false)
+            assertEquals(CoreStorage.Step.Renew, CoreStorage.step("initialize cache-file: file size too small 0"))
+            assertTrue(CoreStorage.renew())
+            assertFalse(file.exists())
+            assertTrue(other.exists())
+            assertFalse("nothing left to take away: no second try", CoreStorage.renew())
+            CoreStorage.remember(folder, onExternal = true)
+            assertEquals(CoreStorage.Step.Internal, CoreStorage.step("initialize cache-file: file size too small 0"))
+        } finally {
+            CoreStorage.remember(internal, onExternal = false)
+            folder.deleteRecursively()
+        }
+    }
 }

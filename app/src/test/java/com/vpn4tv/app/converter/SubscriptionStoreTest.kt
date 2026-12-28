@@ -282,4 +282,24 @@ class SubscriptionStoreTest {
     fun aSubscriptionWithoutServersIsStillAnEmptyKey() {
         store("", running = false)
     }
+
+    @Test
+    fun aKeyThatCannotBeWrittenLeavesTheOldOneWhole() {
+        val path = path()
+        SubscriptionUpdater.store(body(ee, al), path, portBase = 30_000) { false }
+        val files = folder.root.listFiles()!!.associate { it.name to it.readText() }
+        assertTrue(files.keys.toString(), files.size >= 3)
+        // No new file can be made: what a full storage does. (A file written in place would still be opened, and cut.)
+        assertTrue(folder.root.setWritable(false))
+        try {
+            assertTrue(runCatching { SubscriptionUpdater.store(body(sg, ttUs, ttDe), path, portBase = 30_000) { false } }.isFailure)
+        } finally {
+            folder.root.setWritable(true)
+        }
+        assertEquals(files, folder.root.listFiles()!!.associate { it.name to it.readText() })
+        // Nothing of the way there stays behind once it works again.
+        SubscriptionUpdater.store(body(sg, ttUs, ttDe), path, portBase = 30_000) { false }
+        assertEquals(files.keys, folder.root.listFiles()!!.map { it.name }.toSet())
+        assertNotEquals(files["1.json"], File(path).readText())
+    }
 }
