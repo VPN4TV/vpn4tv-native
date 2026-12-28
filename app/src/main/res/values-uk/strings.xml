@@ -165,6 +165,8 @@
     <string name="add_connecting">Зв’язуємося із сервером…</string>
     <string name="add_waiting">Зв’язок є, чекаємо на ключ</string>
     <string name="add_no_connection">Немає зв’язку: перевірте інтернет, дату й час</string>
+    <string name="add_key_already_here">Ключ уже додано, після оплати він оновиться сам.</string>
+    <string name="action_refresh_and_connect">Оновити й підключити</string>
     <string name="add_adding">Додавання ключа…</string>
     <string name="add_success">Ключ додано!</string>
     <string name="add_failed">Не вдалося додати ключ</string>

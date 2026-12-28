@@ -165,6 +165,8 @@
     <string name="add_connecting">جارٍ الاتصال بالخادم…</string>
     <string name="add_waiting">تم الاتصال. بانتظار المفتاح</string>
     <string name="add_no_connection">لا يوجد اتصال: تحقّق من الإنترنت والتاريخ والوقت</string>
+    <string name="add_key_already_here">مفتاحك مضاف بالفعل، وسيتحدّث تلقائيًا بعد الدفع.</string>
+    <string name="action_refresh_and_connect">تحديث واتصال</string>
     <string name="add_adding">جارٍ إضافة المفتاح…</string>
     <string name="add_success">تمت إضافة المفتاح!</string>
     <string name="add_failed">تعذّرت إضافة المفتاح</string>

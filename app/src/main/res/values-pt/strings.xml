@@ -166,6 +166,8 @@
     <string name="add_connecting">Conectando ao servidor…</string>
     <string name="add_waiting">Conectado. Aguardando a chave</string>
     <string name="add_no_connection">Sem conexão: verifique a internet, a data e a hora</string>
+    <string name="add_key_already_here">Sua chave já está aqui. Depois do pagamento, ela se atualiza sozinha.</string>
+    <string name="action_refresh_and_connect">Atualizar e conectar</string>
     <string name="add_adding">Adicionando a chave…</string>
     <string name="add_success">Chave adicionada!</string>
     <string name="add_failed">Não foi possível adicionar a chave</string>

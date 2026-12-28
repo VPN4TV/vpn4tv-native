@@ -348,7 +348,11 @@ private fun Graph(
                     // background import callback, the entry may be STARTED.
                     navController.popBackStack(Routes.HOME, false)
                 },
-                onLanImport = { navController.navigateSafe(Routes.LAN_IMPORT) }
+                onLanImport = { navController.navigateSafe(Routes.LAN_IMPORT) },
+                onConnect = {
+                    navController.popBackStack(Routes.HOME, false)
+                    onConnect()
+                },
             )
         }
     }

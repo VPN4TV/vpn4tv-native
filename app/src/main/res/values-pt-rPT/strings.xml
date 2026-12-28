@@ -50,6 +50,8 @@
     <string name="add_connecting">A ligar ao servidor…</string>
     <string name="add_waiting">Ligado. A aguardar a chave</string>
     <string name="add_no_connection">Sem ligação: verifique a internet, a data e a hora</string>
+    <string name="add_key_already_here">A sua chave já está aqui. Depois do pagamento, atualiza-se sozinha.</string>
+    <string name="action_refresh_and_connect">Atualizar e ligar</string>
     <string name="add_adding">A adicionar a chave…</string>
     <string name="add_retry_mirror">servidor de reserva</string>
     <string name="profile_action_delete">Eliminar</string>

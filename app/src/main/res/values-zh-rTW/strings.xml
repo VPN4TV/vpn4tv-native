@@ -172,6 +172,8 @@
     <string name="add_connecting">正在連線至伺服器…</string>
     <string name="add_waiting">已連線，正在等待金鑰</string>
     <string name="add_no_connection">無法連線：請檢查網路、日期和時間</string>
+    <string name="add_key_already_here">金鑰已新增，付款後會自動更新。</string>
+    <string name="action_refresh_and_connect">更新並連線</string>
     <string name="add_adding">正在新增金鑰…</string>
     <string name="add_success">金鑰已新增！</string>
     <string name="add_failed">新增金鑰失敗</string>

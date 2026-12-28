@@ -118,6 +118,8 @@
     <string name="add_connecting">Связываемся с сервером…</string>
     <string name="add_waiting">Связь есть, ждём ключ</string>
     <string name="add_no_connection">Нет связи: проверьте интернет, дату и время</string>
+    <string name="add_key_already_here">Ключ уже добавлен, после оплаты он обновится сам.</string>
+    <string name="action_refresh_and_connect">Обновить и подключить</string>
     <string name="add_adding">Добавление ключа…</string>
     <string name="add_success">Ключ добавлен!</string>
     <string name="add_failed">Ошибка добавления ключа</string>

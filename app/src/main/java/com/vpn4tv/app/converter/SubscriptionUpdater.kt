@@ -107,8 +107,12 @@ object SubscriptionUpdater {
     }
 
     /** Fetch, regenerate the config and its bridge sidecars, update the profile. */
-    suspend fun update(context: Context, profile: Profile, pastVpnFirst: Boolean = false): Outcome {
-        val sub = HwidService.fetchSubscription(context, profile.typed.remoteURL, pastVpnFirst = pastVpnFirst)
+    suspend fun update(
+        context: Context, profile: Profile, pastVpnFirst: Boolean = false, mirrorFirst: Boolean = false,
+    ): Outcome {
+        val sub = HwidService.fetchSubscription(
+            context, profile.typed.remoteURL, pastVpnFirst = pastVpnFirst, mirrorFirst = mirrorFirst,
+        )
         val stored = store(sub.body, profile.typed.path) { runs(profile) }
         if (stored.reordered) {
             Log.i(TAG, "${profile.name}: the same servers in another order, the running tunnel keeps its own")

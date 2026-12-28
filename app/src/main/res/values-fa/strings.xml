@@ -172,6 +172,8 @@
     <string name="add_connecting">در حال اتصال به سرور…</string>
     <string name="add_waiting">اتصال برقرار است، در انتظار کلید</string>
     <string name="add_no_connection">اتصال برقرار نیست: اینترنت، تاریخ و ساعت را بررسی کنید</string>
+    <string name="add_key_already_here">کلید شما از قبل اضافه شده و پس از پرداخت خودش به‌روز می‌شود.</string>
+    <string name="action_refresh_and_connect">به‌روزرسانی و اتصال</string>
     <string name="add_adding">در حال افزودن کلید…</string>
     <string name="add_success">کلید اضافه شد!</string>
     <string name="add_failed">افزودن کلید ناموفق بود</string>

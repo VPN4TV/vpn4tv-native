@@ -62,7 +62,12 @@ internal const val QR_DARK = 0xFF000000.toInt()
 internal const val QR_LIGHT = 0xFFFFFFFF.toInt()
 
 @Composable
-fun AddProfileScreen(onBack: () -> Unit, onProfileAdded: () -> Unit, onLanImport: () -> Unit = {}) {
+fun AddProfileScreen(
+    onBack: () -> Unit,
+    onProfileAdded: () -> Unit,
+    onLanImport: () -> Unit = {},
+    onConnect: (() -> Unit)? = null,
+) {
     // TV: the code in focus from the start, so TalkBack reads it at once; asked
     // again for a moment, a request during the enter transition is dropped.
     val codeFocus = remember { FocusRequester() }
@@ -83,6 +88,7 @@ fun AddProfileScreen(onBack: () -> Unit, onProfileAdded: () -> Unit, onLanImport
         AddKeyContent(
             onProfileAdded = onProfileAdded,
             onLanImport = onLanImport,
+            onConnect = onConnect,
             codeFocus = codeFocus,
             onCodeFocused = { codeFocused = true },
             // Phone and tablet: the bot button and the hints no wider than a
@@ -108,6 +114,7 @@ fun AddProfileScreen(onBack: () -> Unit, onProfileAdded: () -> Unit, onLanImport
 fun AddKeyContent(
     onProfileAdded: () -> Unit,
     onLanImport: () -> Unit,
+    onConnect: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     codeFocus: FocusRequester? = null,
@@ -228,6 +235,49 @@ fun AddKeyContent(
         scope.launch { delay(1000); onProfileAdded() }
     }
 
+    // A key of ours is on the device already: whoever comes back after paying needs no second one, the same link
+    // works again (a customer's TV, 2026-12-28).
+    val ownKey by produceState<com.vpn4tv.app.database.Profile?>(null) {
+        if (onConnect != null) value = withContext(Dispatchers.IO) {
+            runCatching {
+                val own = ProfileManager.list().filter {
+                    it.typed.type == TypedProfile.Type.Remote && com.vpn4tv.app.converter.HwidService.ownServer(it.typed.remoteURL)
+                }
+                own.firstOrNull { it.id == Settings.selectedProfile } ?: own.firstOrNull()
+            }.getOrNull()
+        }
+    }
+    var renewing by remember { mutableStateOf(false) }
+    val expiredText = stringResource(R.string.subscription_expired)
+    val updateFailedText = stringResource(R.string.error_key_update_failed)
+    fun renewAndConnect(key: com.vpn4tv.app.database.Profile) {
+        if (renewing || isAdding || isDone) return
+        renewing = true
+        scope.launch {
+            val problem = withContext(Dispatchers.IO) {
+                try {
+                    val outcome = com.vpn4tv.app.converter.SubscriptionUpdater.update(
+                        context, key, mirrorFirst = com.vpn4tv.app.converter.PairingPoller.byMirror,
+                    )
+                    val expire = outcome.userInfo?.expireEpochSec ?: 0
+                    if (expire > 0 && expire * 1000 < System.currentTimeMillis()) return@withContext "${key.name}: $expiredText"
+                    Settings.selectedProfile = key.id
+                    // The VPN this screen has turned off may still be on its way down.
+                    withTimeoutOrNull(30_000) { while (BoxService.globalStatus.value == Status.Stopping) delay(200) }
+                    com.vpn4tv.app.converter.SubscriptionUpdater.applyToRunningService(key, outcome)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("AddProfile", "the key was not refreshed: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+                    updateFailedText
+                }
+            }
+            renewing = false
+            if (problem == null) onConnect?.invoke() else status = "error:$problem"
+        }
+    }
+
     // Both ids at the same time: the QR's and the digits'. Not while a key is being added: a second key for the same
     // code would be taken from the server only to be dropped.
     LaunchedEffect(resumes, isDone, isAdding) {
@@ -290,6 +340,26 @@ fun AddKeyContent(
         verticalArrangement = verticalArrangement,
     ) {
         Spacer(Modifier.height(16.dp))
+        ownKey?.takeIf { !isDone && !isAdding }?.let { key ->
+            val hint = stringResource(R.string.add_key_already_here)
+            val action = stringResource(R.string.action_refresh_and_connect)
+            if (Device.isTv) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvText(hint, style = TvMaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    TvOutlinedButton(onClick = { renewAndConnect(key) }, focusedScale = 1.03f) {
+                        if (renewing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else TvText(action, style = TvMaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else {
+                Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { renewAndConnect(key) }, enabled = !renewing) {
+                    if (renewing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(action)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
         val playHere = inPlay && !isDone
         val purchase: @Composable (Modifier) -> Unit = { m ->
             PlayPurchaseSection(onKeyAdded = { keyAdded() }, modifier = m)

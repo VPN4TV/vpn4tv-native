@@ -167,6 +167,8 @@
     <string name="add_connecting">Contacting the server…</string>
     <string name="add_waiting">Connected. Waiting for the key</string>
     <string name="add_no_connection">No connection. Check the internet, the date and the time</string>
+    <string name="add_key_already_here">Your key is already here. After payment it refreshes by itself.</string>
+    <string name="action_refresh_and_connect">Refresh and connect</string>
     <string name="add_adding">Adding the key…</string>
     <string name="add_success">Key added!</string>
     <string name="add_failed">Failed to add the key</string>

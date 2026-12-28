@@ -72,8 +72,13 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         // Reload requests this close together cost one reload.
         private const val RELOAD_COALESCE_MS = 1500L
 
-        // How long a stop waits for a start or reload that is still running.
-        private const val STOP_WAITS_FOR_RELOAD_MS = 15_000L
+        // A reload or a stop that takes longer never ends ([HangWatch]). Of 202 reloads in the customers' reports
+        // the longest took 38 s, nine in ten under 7 s.
+        private const val RELOAD_LIMIT_MS = 90_000L
+        private const val STOP_LIMIT_MS = 30_000L
+
+        // What the reports of a hang get before the process ends.
+        private const val HANG_REPORT_MS = 12_000L
 
         // How long a start waits for the one-time upgrade of the saved configs.
         private const val CONFIG_UPGRADE_WAIT_MS = 10_000L
@@ -792,7 +797,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     // FakeDNS and tun-guard self-checks. They used to run side by side.
     override fun serviceReload() {
         runBlocking {
-            if (!reloadGate.reload { serviceReload0() }) {
+            if (!reloadGate.reload { watched(RELOAD_LIMIT_MS, "reload") { serviceReload0() } }) {
                 Log.d(TAG, "serviceReload: already applied by a start or reload that began after the request")
             }
         }
@@ -953,6 +958,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             receiverRegistered = false
         }
         notification.close()
+        val watch = HangWatch(STOP_LIMIT_MS, "stop", onHang("stop"))
         GlobalScope.launch(Dispatchers.IO) {
             // Before the wait below: if the process dies meanwhile, boot must not
             // connect again what the user has just turned off.
@@ -962,12 +968,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             // the old instance does nothing, and an instance closed during its
             // Start still brings up its tun. Nothing would close what it started,
             // and the device would keep a VPN with no tunnel behind it while the
-            // app shows it stopped. Wait for it, for a limited time, then close
-            // what it left. A reload that has not reached the core yet sees
-            // `closing` and stops short.
-            if (withTimeoutOrNull(STOP_WAITS_FOR_RELOAD_MS) { reloadGate.awaitIdle() } == null) {
-                Log.w(TAG, "stop: a start or reload still runs after $STOP_WAITS_FOR_RELOAD_MS ms")
-            }
+            // app shows it stopped. Wait for it, then close what it left; a stop
+            // that waits too long ends the process ([HangWatch]). A reload that
+            // has not reached the core yet sees `closing` and stops short.
+            reloadGate.awaitIdle()
             val pfd = fileDescriptor
             if (pfd != null) {
                 pfd.close()
@@ -991,10 +995,63 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 status.value = Status.Stopped
                 service.stopSelf()
             }
+            watch.end()
             // Without the VPN the app's own requests go out directly: a report
             // "Send to support" could not send through a dead tunnel goes now.
             com.vpn4tv.app.utils.SupportReport.retryPendingLater(Application.application)
         }
+    }
+
+    private suspend fun watched(limitMs: Long, what: String, block: suspend () -> Unit) {
+        val watch = HangWatch(limitMs, what, onHang(what))
+        try {
+            block()
+        } finally {
+            watch.end()
+        }
+    }
+
+    /**
+     * The reload or the stop ([what]) hangs in the core: the process ends, and the tunnel with it, so the device has
+     * its network back. After a reload RestartService brings the VPN up again when the user has that on; after a stop
+     * nothing does (startedByUser is off by then). What the threads and the core were doing goes to us first, past
+     * the tunnel, for a limited time: the core may not answer at all.
+     */
+    private fun onHang(what: String): () -> Unit {
+        // As it was before the stop forgets it.
+        val network = DefaultNetworkMonitor.defaultNetwork
+        val since = android.os.SystemClock.elapsedRealtime()
+        return {
+            val took = android.os.SystemClock.elapsedRealtime() - since
+            Log.e(TAG, "$what still runs after $took ms: ending the process")
+            SupportNotes.add("$what hung for ${took / 1000} s, the app ended its process")
+            val open = { url: java.net.URL -> network?.openConnection(url) ?: url.openConnection() }
+            val stacks = threadStacks() + "# vpn4tv watchdog attempt=0 attemptMs=$took processUptimeMs=-1 " +
+                "attemptsLast60s=0 stage=$what-hang@${android.os.SystemClock.elapsedRealtime()}\n"
+            val reports = listOf(
+                Thread { com.vpn4tv.app.utils.CrashUpload.post(stacks, "", "hang-java", open = open) },
+                Thread {
+                    val dump = runCatching { io.nekohasekai.libbox.Libbox.debugGoroutineDump().value }.getOrNull()
+                    if (dump != null) com.vpn4tv.app.utils.CrashUpload.post(dump, "", "hang", open = open)
+                },
+            ).onEach { it.isDaemon = true; it.start() }
+            val until = android.os.SystemClock.elapsedRealtime() + HANG_REPORT_MS
+            reports.forEach { it.join((until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1)) }
+            // Not the fault of the Russia direct block: its guard does not count this end.
+            runCatching { RussiaDirectRuntime.onStopped(Application.application) }
+            com.vpn4tv.app.utils.ExitReasons.markSelfRestart(Application.application)
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+    }
+
+    private fun threadStacks(): String {
+        val sb = StringBuilder()
+        for ((th, frames) in Thread.getAllStackTraces()) {
+            sb.append('"').append(th.name).append("\" ").append(th.state).append('\n')
+            for (f in frames) sb.append("\tat ").append(f).append('\n')
+            sb.append('\n')
+        }
+        return sb.toString()
     }
 
     private fun closeService() {
@@ -1197,14 +1254,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             //    dump alone would miss. Upload it FIRST so it lands even if the
             //    Go dump below stalls on a wedged runtime.
             try {
-                val sb = StringBuilder()
-                for ((th, frames) in Thread.getAllStackTraces()) {
-                    sb.append('"').append(th.name).append("\" ").append(th.state).append('\n')
-                    for (f in frames) sb.append("\tat ").append(f).append('\n')
-                    sb.append('\n')
-                }
-                sb.append(watchdogTrailer(attempt, armedAt))
-                com.vpn4tv.app.utils.CrashUpload.upload(sb.toString(), bridges, "hang-java")
+                val stacks = threadStacks() + watchdogTrailer(attempt, armedAt)
+                com.vpn4tv.app.utils.CrashUpload.upload(stacks, bridges, "hang-java")
             } catch (t: Throwable) {
                 Log.w(TAG, "java stack dump failed: ${t.message}")
             }
