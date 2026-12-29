@@ -447,9 +447,13 @@ object SupportReport {
         } catch (e: Exception) {
             ""
         }
-        fun attempt(way: String, open: (java.net.URL) -> java.net.URLConnection): Boolean {
+        fun attempt(way: String, endpoint: String? = null, open: (java.net.URL) -> java.net.URLConnection): Boolean {
             val reason = AtomicReference<String?>()
-            if (within(ATTEMPT_MS) { CrashUpload.post(body, bridges, KIND, code, failed = { reason.set(it) }, open = open) }) return true
+            val sent = within(ATTEMPT_MS) {
+                if (endpoint == null) CrashUpload.post(body, bridges, KIND, code, failed = { reason.set(it) }, open = open)
+                else CrashUpload.post(body, bridges, KIND, code, failed = { reason.set(it) }, endpoint = endpoint, open = open)
+            }
+            if (sent) return true
             why?.add("$way: ${reason.get()?.let(::withoutAddresses) ?: "no answer in ${ATTEMPT_MS / 1000} s"}")
             return false
         }
@@ -466,8 +470,16 @@ object SupportReport {
             }
         }
         // The app's own way out (through the VPN while it is up), with the key download's ways around a dead DNS.
-        return attempt(if (vpnUp) "through the VPN" else "without the VPN") {
-            HwidService.openConnectionWithDnsFallbackPublic(it.toString())
+        if (attempt(if (vpnUp) "through the VPN" else "without the VPN") {
+                HwidService.openConnectionWithDnsFallbackPublic(it.toString())
+            }
+        ) {
+            return true
+        }
+        // bell is shut here: the report that would say so goes in by another door of the signed list.
+        HwidService.refreshMirrors()
+        return com.vpn4tv.app.converter.Mirrors.addresses("/crash").any { door ->
+            attempt("by ${java.net.URL(door).host}", door) { HwidService.openConnectionPastOurVpn(it.toString()) }
         }
     }
 

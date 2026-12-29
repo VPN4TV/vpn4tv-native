@@ -13,13 +13,29 @@ import kotlin.math.roundToInt
  * around the code.
  */
 class QrPixelsTest {
-    private val botLink = "https://telegram.me/VPN4TV_Bot?start=0f8fad5b-d9cb-469f-a165-70867728950e"
+    // The longest one: Play's mark in front of the id, the app's version and Android's behind it.
+    private val botLink = "https://telegram.me/VPN4TV_Bot?start=gp_0f8fad5b-d9cb-469f-a165-70867728950e_v5-8-10-a34"
     private val lanLink = "http://192.168.1.20:8384/"
 
-    // The sizes the screens ask for (phone 180 dp, TV 200 dp, LAN import 240 dp)
-    // at the densities of phones and of TVs (1080p xhdpi, 4K xxxhdpi), as roundToPx gives them.
-    private val sizes = listOf(180, 200, 240).flatMap { dp ->
-        listOf(1.0f, 1.5f, 2.0f, 2.625f, 3.0f, 3.5f, 4.0f).map { (dp * it).roundToInt() }
+    // The sizes the screens ask for (phone 180 dp, TV 204 dp and 170 dp beside the Play terms, LAN import 240 dp)
+    // at the densities of phones and of TVs (720p tvdpi, 1080p xhdpi, 4K xxxhdpi), as roundToPx gives them.
+    private val sizes = listOf(170, 180, 204, 240).flatMap { dp ->
+        listOf(1.0f, 1.33125f, 1.5f, 2.0f, 2.625f, 3.0f, 3.5f, 4.0f).map { (dp * it).roundToInt() }
+    }
+
+    /** The bot's link on a TV, 720p and 1080p: a module as large as before the version stood in the link. */
+    @Test
+    fun theLongerLinkKeepsItsModulesOnTv() {
+        for ((dp, density, module) in listOf(
+            Triple(204, 1.33125f, 6), Triple(204, 2.0f, 9), Triple(170, 1.33125f, 5), Triple(170, 2.0f, 7),
+        )) {
+            val size = (dp * density).roundToInt()
+            val px = qrPixels(botLink, size)!!
+            val first = (0 until size).first { px[it * size + it] == QR_DARK }
+            var run = 0
+            while (px[first * size + first + run] == QR_DARK) run++
+            assertEquals("$dp dp at density $density", module, run / 7)
+        }
     }
 
     @Test

@@ -236,6 +236,7 @@
     <string name="action_vpn_settings">تنظیمات VPN در Android</string>
     <string name="error_start_failed">VPN راه‌اندازی نشد. برنامه را دوباره باز کنید؛ اگر کمکی نکرد، با پشتیبانی تماس بگیرید.</string>
     <string name="error_restarting">VPN راه‌اندازی نشد، بنابراین برنامه دوباره راه‌اندازی می‌شود. سپس دوباره وصل شوید.</string>
+    <string name="error_connecting_again">VPN به‌موقع راه‌اندازی نشد. برنامه دوباره راه‌اندازی می‌شود و خودش وصل می‌شود.</string>
     <string name="error_system_refused">Android اجازه نداد VPN در پس‌زمینه شروع شود. VPN4TV را باز کنید و دوباره وصل شوید.</string>
     <string name="error_no_vpn_permission">VPN4TV مجوز VPN را از دست داده است، احتمالاً به برنامهٔ VPN دیگری. دوباره وصل شوید و درخواست را تأیید کنید.</string>
     <string name="error_empty_key">کلید پیدا نشد یا سروری ندارد. آن را به‌روزرسانی کنید یا دوباره اضافه کنید.</string>
@@ -303,7 +304,8 @@
     <plurals name="play_trial_then">
         <item quantity="other">%d روز اول رایگان</item>
     </plurals>
-    <string name="play_renews">اشتراک تا زمانی که آن را در Google Play لغو کنید خودکار تمدید می‌شود. دورهٔ رایگان یک بار برای هر حساب Google داده می‌شود.</string>
+    <string name="play_renews">اشتراک تا زمانی که آن را در Google Play لغو کنید خودکار تمدید می‌شود.</string>
+    <string name="play_renews_trial">اشتراک تا زمانی که آن را در Google Play لغو کنید خودکار تمدید می‌شود. دورهٔ رایگان یک بار برای هر حساب Google داده می‌شود.</string>
     <string name="play_unavailable">خرید در Google Play اکنون در دسترس نیست: %1$s</string>
     <string name="play_pending">پرداخت هنوز در حال پردازش است. کلید پس از تأیید Google ظاهر می‌شود.</string>
     <string name="play_setup_telegram">راه‌اندازی آسان از طریق تلگرام</string>

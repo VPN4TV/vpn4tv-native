@@ -48,15 +48,21 @@ class RestartService : Service() {
     private fun bringBack() {
         GlobalScope.launch(Dispatchers.IO) {
             try {
+                // The app ended its own process because of a start that hung, and tries once more (StartAgain).
+                val once = StartAgain.take(this@RestartService)
                 // The user turned the VPN or the setting off, and the process ended before this service was
                 // stopped.
-                if (!Settings.startedByUser || !Settings.restartAfterKill) {
+                if (!Settings.startedByUser || !(Settings.restartAfterKill || once)) {
                     stopSelf()
                     return@launch
                 }
-                // The third restart within an hour switches the setting off; it still brings the VPN up.
-                if (!StickyRestart.sticky(this@RestartService, restartedBySystem = true)) stopSelf()
+                // The third restart within an hour switches the setting off; it still brings the VPN up. The app's
+                // own end of a hung start is no kill by Android and is not counted.
+                if (!once && !StickyRestart.sticky(this@RestartService, restartedBySystem = true)) stopSelf()
+                if (once) Log.i(TAG, "the start that hung is tried once more")
                 if (BoxService.globalStatus.value == Status.Stopped) BoxService.start()
+                // Without the setting it ran for this one start only.
+                if (!Settings.restartAfterKill) stopSelf()
             } catch (t: Throwable) {
                 Log.w(TAG, "the VPN was not started again: ${t.javaClass.simpleName}: ${t.message}")
             }
@@ -88,6 +94,18 @@ class RestartService : Service() {
                 // IllegalStateException: Android takes the app for one in the background.
                 Log.w(TAG, "the restart after a kill is not armed: ${e.javaClass.simpleName}: ${e.message}")
             }
+        }
+
+        /**
+         * The process is about to end itself: this service has to run by then, with the setting on or off, for
+         * Android to create it again. For [StartAgain] only.
+         */
+        fun askOnce(context: Context): Boolean = try {
+            askedForHere = true
+            context.startService(Intent(context, RestartService::class.java)) != null
+        } catch (e: Exception) {
+            Log.w(TAG, "one more start is not armed: ${e.javaClass.simpleName}: ${e.message}")
+            false
         }
 
         /** The VPN stopped: nothing to bring back. */

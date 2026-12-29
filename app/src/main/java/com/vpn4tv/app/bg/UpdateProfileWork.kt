@@ -119,6 +119,8 @@ class UpdateProfileWork {
                 }
             }
             return if (success) {
+                // While everything works: the signed list of mirrors, for the day it is needed.
+                runCatching { com.vpn4tv.app.converter.Mirrors.refreshWeekly() }
                 Result.success()
             } else {
                 Result.retry()

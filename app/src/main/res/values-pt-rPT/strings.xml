@@ -77,6 +77,7 @@
     <string name="action_vpn_settings">Definições de VPN do Android</string>
     <string name="error_start_failed">Não foi possível iniciar a VPN. Reinicie a app; se não ajudar, contacte o suporte.</string>
     <string name="error_restarting">A VPN não iniciou, por isso a app está a reiniciar. Depois, ligue de novo.</string>
+    <string name="error_connecting_again">A VPN não iniciou a tempo. A app reinicia e volta a ligar-se sozinha.</string>
     <string name="error_system_refused">O Android não deixou a VPN iniciar em segundo plano. Abra o VPN4TV e ligue de novo.</string>
     <string name="error_no_vpn_permission">O VPN4TV perdeu a permissão de VPN, provavelmente para outra app de VPN. Ligue de novo e aceite o pedido.</string>
     <string name="error_key_download_failed">Não foi possível transferir a chave. Verifique a ligação à internet e tente de novo.</string>
@@ -103,7 +104,8 @@
     <string name="a11y_disconnect_vpn">desligar a VPN</string>
     <string name="channel_quick_connect">Ligação rápida</string>
     <string name="play_term_other">Subscrição</string>
-    <string name="play_renews">A subscrição é renovada automaticamente até ser cancelada no Google Play. O teste grátis é concedido uma vez por Conta Google.</string>
+    <string name="play_renews">A subscrição é renovada automaticamente até ser cancelada no Google Play.</string>
+    <string name="play_renews_trial">A subscrição é renovada automaticamente até ser cancelada no Google Play. O teste grátis é concedido uma vez por Conta Google.</string>
     <string name="play_unavailable">A compra no Google Play não está disponível neste momento: %1$s</string>
     <string name="play_pending">O pagamento ainda está a ser processado. A chave aparecerá quando o Google confirmar.</string>
     <string name="play_order_number">Número da encomenda: %1$s</string>

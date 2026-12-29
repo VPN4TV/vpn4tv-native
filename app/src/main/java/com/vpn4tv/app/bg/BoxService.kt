@@ -547,12 +547,13 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 }
             }
 
-            // Restore saved server selection
-            markStage("restore")
-            restoreSavedServer()
-
+            // The core runs, and the tunnel with it: connected. The user's pick of a server used to come first,
+            // and on a busy TV the core answered it so late that the watchdog ended a VPN that already worked
+            // (crash group 1807ed7fee, 88 reports from July to December 2026, all of them on arm). The core
+            // starts with the server picked last by itself (cache.db), so there is mostly nothing to change.
             lastError.postValue(null)
             status.postValue(Status.Started)
+            Thread({ restoreSavedServer() }, "restore-server").start()
             report(StartOutcome.Connected)
             SupportNotes.add("started")
             com.vpn4tv.app.utils.SessionJournal.vpn(true, "started")
@@ -1013,8 +1014,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     /**
      * The reload or the stop ([what]) hangs in the core: the process ends, and the tunnel with it, so the device has
-     * its network back. After a reload RestartService brings the VPN up again when the user has that on; after a stop
-     * nothing does (startedByUser is off by then). What the threads and the core were doing goes to us first, past
+     * its network back. After a reload, which nobody asked for, the app connects again by itself (StartAgain); after a
+     * stop nothing does (startedByUser is off by then). What the threads and the core were doing goes to us first, past
      * the tunnel, for a limited time: the core may not answer at all.
      */
     private fun onHang(what: String): () -> Unit {
@@ -1024,7 +1025,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         return {
             val took = android.os.SystemClock.elapsedRealtime() - since
             Log.e(TAG, "$what still runs after $took ms: ending the process")
-            SupportNotes.add("$what hung for ${took / 1000} s, the app ended its process")
+            val again = what == "reload" && Settings.startedByUser && StartAgain.ask(Application.application)
+            SupportNotes.add("$what hung for ${took / 1000} s, the app ended its process" + if (again) " and connects again" else "")
             val open = { url: java.net.URL -> network?.openConnection(url) ?: url.openConnection() }
             val stacks = threadStacks() + "# vpn4tv watchdog attempt=0 attemptMs=$took processUptimeMs=-1 " +
                 "attemptsLast60s=0 stage=$what-hang@${android.os.SystemClock.elapsedRealtime()}\n"
@@ -1064,15 +1066,22 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     /**
      * True when the core could not open its own file on external storage: its files go to internal storage from now
-     * on, and the app ends its process, since a process keeps the folder it started with. The user is told to
-     * connect again.
+     * on, and the app ends its process, since a process keeps the folder it started with, and connects again by
+     * itself (StartAgain).
      */
     private suspend fun restartForInternalStorage(error: String?): Boolean {
         if (CoreStorage.step(error) != CoreStorage.Step.Internal) return false
         Log.w(TAG, "the core cannot open its file on external storage, internal storage from the next launch on")
         SupportNotes.add("core file on external storage: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(error)}; internal storage from now on")
         CoreStorage.useInternal(Application.application)
-        stopAndAlert(Alert.CreateService, "$error (restarting with internal storage)", ServiceError.Reason.Restarting)
+        // Asked while this service still runs in the foreground, which lets Android start the other one.
+        val again = StartAgain.ask(Application.application)
+        stopAndAlert(
+            Alert.CreateService, "$error (restarting with internal storage)",
+            if (again) ServiceError.Reason.ConnectingAgain else ServiceError.Reason.Restarting,
+        )
+        // An alert forgets that the user wants the VPN; the app connects by itself in a moment.
+        if (again) Settings.startedByUser = true
         kotlinx.coroutines.delay(2000)
         com.vpn4tv.app.utils.ExitReasons.markSelfRestart(Application.application)
         android.os.Process.killProcess(android.os.Process.myPid())
@@ -1218,8 +1227,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      * startCommandServer. This watchdog stays as the safety net for ANY residual
      * stall anywhere in the start sequence: armed in onStartCommand BEFORE the
      * start coroutine, so it also covers startCommandServer (the earlier
-     * placement inside startService never could). If Status.Starting persists
-     * 45s, snapshot the Java/Kotlin thread stacks (always works, no root —
+     * placement inside startService never could). If Status.Starting persists for
+     * StartAgain.limitMs (45 s, two minutes on a TV just switched on), snapshot the Java/Kotlin thread stacks (always works, no root —
      * pinpoints a Room/JNI/coroutine stall) AND the Go goroutines
      * (Libbox.debugGoroutineDump — pinpoints a sing-box-internal stall), upload
      * both (kind=hang-java / hang) so it's diagnosable from the field without
@@ -1235,15 +1244,17 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             while (recentAttempts.size > 20) recentAttempts.removeFirst()
         }
         startStage = "armed"
+        // More time on a TV that has just been switched on, where most of the starts it used to end began.
+        val limit = StartAgain.limitMs(armedAt)
         Thread {
-            try { Thread.sleep(45_000) } catch (_: InterruptedException) { return@Thread }
+            try { Thread.sleep(limit) } catch (_: InterruptedException) { return@Thread }
             // A later connect re-armed the watchdog, so this Starting is not ours: that
             // attempt has its own watchdog. Without this check the oldest watchdog fired
             // 45 s after ITS connect and killed a newer attempt only seconds old — 13 of
             // the 24 hangs in the 2026-10-31 crash digest had more watchdogs still asleep.
             if (attempt != connectAttempt.get()) return@Thread
             if (globalStatus.value != Status.Starting) return@Thread // reached Started/Stopped
-            Log.w(TAG, "Connect watchdog: stuck in Starting 45s — capturing stacks")
+            Log.w(TAG, "Connect watchdog: stuck in Starting for ${limit / 1000} s — capturing stacks")
             val sp = Application.application.getSharedPreferences("session", Context.MODE_PRIVATE)
             val bridges = "xray=${if (sp.getBoolean("xray", false)) "Y" else "N"}" +
                 " outline=${if (sp.getBoolean("outline", false)) "Y" else "N"}" +
@@ -1268,8 +1279,14 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             } catch (t: Throwable) {
                 Log.w(TAG, "goroutine dump failed: ${t.message}")
             }
+            // One more try by the app itself, unless it has just made one; without it the user is told to connect.
+            val again = StartAgain.ask(Application.application)
+            SupportNotes.add("the start took over ${limit / 1000} s, the app ends its process" + if (again) " and connects once more" else "")
             lastError.postValue(
-                ServiceError(ServiceError.Reason.Restarting, "connect watchdog: still starting after 45 s, stage $startStage"),
+                ServiceError(
+                    if (again) ServiceError.Reason.ConnectingAgain else ServiceError.Reason.Restarting,
+                    "connect watchdog: still starting after ${limit / 1000} s, stage $startStage",
+                ),
             )
             report(StartOutcome.Failed)
             status.postValue(Status.Stopped)
@@ -1326,7 +1343,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             }
             // Running or starting: a second start command (always-on VPN, RestartService while the user
             // connects) changes nothing here.
-            RestartService.sync(service)
+            armRestart()
             return Service.START_NOT_STICKY
         }
         runsAsProxy = service is ProxyService
@@ -1387,8 +1404,10 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             // runtime deadlocks CommandServer.start on a minority of TVs — the
             // boot-only connect hang (50329 regression). The watchdog armed
             // above is the backstop if this ever times out.
-            if (!Application.awaitLibboxReady(60_000)) {
-                Log.e(TAG, "Libbox setup not ready after 60s — aborting start")
+            // As long as the watchdog may wait at most: a TV just switched on needs it, and a start that is given
+            // up here is not tried again.
+            if (!Application.awaitLibboxReady(StartAgain.LIMIT_JUST_ON_MS)) {
+                Log.e(TAG, "Libbox setup not ready after ${StartAgain.LIMIT_JUST_ON_MS / 1000} s — aborting start")
                 stopAndAlert(Alert.StartCommandServer, "Libbox init timeout")
                 return@launch
             }
@@ -1413,10 +1432,20 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             markStage("profile")
             startService()
         }
-        // With the restart after a kill on, the service that brings the VPN back runs beside this one; the
-        // foreground start above lets Android start it.
-        RestartService.sync(service)
+        armRestart()
         return Service.START_NOT_STICKY
+    }
+
+    /**
+     * With the restart after a kill on, the service that brings the VPN back runs beside this one; the foreground
+     * start lets Android start it. Off the main thread: the setting is read from storage, which another write may
+     * hold for seconds on a TV (crash group 7e501d0c57, «not responding» in onStartCommand).
+     */
+    @OptIn(DelicateCoroutinesApi::class)
+    private fun armRestart() {
+        GlobalScope.launch(Dispatchers.IO) {
+            if (status.value == Status.Starting || status.value == Status.Started) RestartService.sync(service)
+        }
     }
 
     internal fun onBind(): IBinder = binder
@@ -1426,7 +1455,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         if (NetworkWatch.journal === networkJournal) NetworkWatch.journal = null
         // The VPN is off, so there is nothing to bring back after the process ends. Not when the other service
         // class has started meanwhile (the mode changed during a stop): its start has armed the restart.
-        if (status.value == Status.Stopped) RestartService.stop(service)
+        // Nor when this process is about to end and the VPN is to come back (StartAgain).
+        if (status.value == Status.Stopped && !StartAgain.asked) RestartService.stop(service)
     }
 
     internal fun onRevoke() {
@@ -1493,11 +1523,18 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     private fun restoreSavedServer() {
         try {
-            val saved = com.vpn4tv.app.ui.getSavedServer(Application.application) ?: return
-            Log.d(TAG, "Restoring saved server: $saved")
-            val client = io.nekohasekai.libbox.Libbox.newStandaloneCommandClient()
-            client.selectOutbound("select", saved)
-            client.disconnect()
+            var saved = com.vpn4tv.app.ui.getSavedServer(Application.application) ?: return
+            while (true) {
+                Log.d(TAG, "Restoring saved server: $saved")
+                val client = io.nekohasekai.libbox.Libbox.newStandaloneCommandClient()
+                client.selectOutbound("select", saved)
+                client.disconnect()
+                // Connected is said before this now: the user may have picked another one meanwhile, and that
+                // pick must not be undone by the one read before it.
+                val now = com.vpn4tv.app.ui.getSavedServer(Application.application) ?: return
+                if (now == saved) break
+                saved = now
+            }
             Log.d(TAG, "Restored server: $saved")
 
             // Verify it's reachable — urltest it after a delay
@@ -1907,6 +1944,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         // Bridge inbounds want a password now (see BridgeAuth). Both the start
         // and the reload path come through here, with the same per-process pair.
         content = BridgeAuth.applyToSingbox(content)
+        // The core's own list of root certificates: Android's takes a busy TV seconds (CoreRoots).
+        try {
+            content = CoreRoots.applyTo(content)
+        } catch (e: Exception) {
+            Log.w(TAG, "the core's own roots not set: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+        }
         // The core's log level of this build (warn in release: no line per
         // connection naming the site). Saved configs keep the generator's info.
         try {

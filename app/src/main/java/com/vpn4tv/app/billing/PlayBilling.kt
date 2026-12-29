@@ -1,12 +1,15 @@
 package com.vpn4tv.app.billing
 
 import android.app.Activity
+import android.os.Build
 import android.util.Log
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.GetBillingConfigParams
+import com.android.billingclient.api.InAppMessageParams
+import com.android.billingclient.api.InAppMessageResult
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -16,10 +19,12 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import com.vpn4tv.app.Application
+import com.vpn4tv.app.BuildConfig
 import com.vpn4tv.app.database.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
@@ -47,6 +52,8 @@ import kotlin.coroutines.resume
  */
 object PlayBilling {
     private const val TAG = "PlayBilling"
+    /** How long [showPaymentMessage] waits for the app's window to be in front. */
+    private const val WINDOW_WAIT_MS = 10_000L
     const val PRODUCT_ID = "vpn4tv_premium"
     private val BOT_COUNTRIES = setOf("RU", "IN")
     private val PLAN_ORDER = listOf("p1w", "p1m", "p6m", "p1y")
@@ -76,8 +83,24 @@ object PlayBilling {
     /** Whether this Play country buys the key in Play (empty: Play has not answered yet, the bot as before). */
     fun buysInPlay(country: String): Boolean = botMark(country) == "gp"
 
-    /** The bot link's start value for the device's [id]: the mark in front of it, gp_ or nb_, or the id alone. */
-    fun botStart(country: String, id: String): String = botMark(country).let { if (it.isEmpty()) id else "${it}_$id" }
+    /**
+     * The bot link's start value for the device's [id]: the mark in front of it, gp_ or nb_, or the id alone, and
+     * behind it which app on which Android it is ([appMark]).
+     */
+    fun botStart(country: String, id: String, app: String = appMark()): String =
+        botMark(country).let { if (it.isEmpty()) id else "${it}_$id" } + app
+
+    /**
+     * "_v5-9-0-a28": the app's version and Android's API level. The user's phone brings them to the bot, so support
+     * knows them also where the TV itself never gets through to our server (2026-12-28: a customer who had paid for
+     * a year sent eight codes in 45 minutes, and not one question of the TV's had come). Dashes, for Telegram takes
+     * no dots here, and 64 characters at most: the longest value has 51. The bot knows the id only if what follows
+     * it is exactly this, so a version of another form is left out.
+     */
+    internal fun appMark(version: String = BuildConfig.VERSION_NAME, api: Int = Build.VERSION.SDK_INT): String {
+        val numbers = Regex("""\d{1,2}\.\d{1,2}\.\d{1,3}(?!\d)""").matchAt(version, 0)?.value ?: return ""
+        return "_v" + numbers.replace('.', '-') + if (api in 1..99) "-a$api" else ""
+    }
 
     /** What the poll adds for the bot's answer to a code typed by hand: &src=gp, &src=nb or nothing. */
     fun pollSource(country: String): String = botMark(country).let { if (it.isEmpty()) "" else "&src=$it" }
@@ -117,7 +140,9 @@ object PlayBilling {
 
     private val listener = PurchasesUpdatedListener { result, purchases ->
         when (result.responseCode) {
-            BillingClient.BillingResponseCode.OK -> purchases.orEmpty().forEach { p -> scope.launch { take(p) } }
+            BillingClient.BillingResponseCode.OK -> purchases.orEmpty().forEach { p ->
+                scope.launch { take(p.purchaseToken, p.products.firstOrNull() ?: PRODUCT_ID) }
+            }
             BillingClient.BillingResponseCode.USER_CANCELED -> eventFlow.tryEmit(Event.Cancelled)
             // Already bought on this Google account: the key comes back like a restore.
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
@@ -263,24 +288,58 @@ object PlayBilling {
     }
 
     /** A purchase Play reported: to the head, then its key into the app (on the IO scope it is launched in). */
-    private suspend fun take(purchase: Purchase) {
-        val productId = purchase.products.firstOrNull() ?: PRODUCT_ID
-        when (val outcome = PlayKeys.redeem(purchase.purchaseToken, productId)) {
+    private suspend fun take(token: String, productId: String): PlayKeys.Outcome {
+        val outcome = PlayKeys.redeem(token, productId)
+        when (outcome) {
             is PlayKeys.Outcome.Key -> {
                 val added = PlayKeys.addKey(Application.application, outcome)
                 eventFlow.tryEmit(added.fold({ Event.KeyAdded(it) }, { Event.Failed(it.message ?: "the key was not added") }))
             }
             PlayKeys.Outcome.Pending -> {
                 eventFlow.tryEmit(Event.Pending)
-                PlayKeys.retryLater(purchase.purchaseToken, productId)
+                PlayKeys.retryLater(token, productId)
             }
             is PlayKeys.Outcome.Gone -> eventFlow.tryEmit(Event.Failed(outcome.reason))
             is PlayKeys.Outcome.Refused -> eventFlow.tryEmit(Event.Failed(outcome.reason))
             is PlayKeys.Outcome.RetryLater -> {
                 eventFlow.tryEmit(Event.Failed(outcome.why))
-                PlayKeys.retryLater(purchase.purchaseToken, productId)
+                PlayKeys.retryLater(token, productId)
             }
         }
+        return outcome
+    }
+
+    /**
+     * Google's own message about a payment that did not go through: a card that refused, the subscription in its
+     * grace period or on hold. Play decides whether there is anything to say, says it once a day at most and leads
+     * to the payment method itself; the app told such a buyer nothing (the head, 2026-12-29: of five trials that
+     * had ended three were not paid for; owner: «да»). Asked for each time Home comes to the front. A payment put
+     * right there goes to the head at once, so the key works again without waiting for the next launch.
+     */
+    suspend fun showPaymentMessage(activity: Activity) {
+        val here = withContext(Dispatchers.IO) { buysInPlay(knownCountry()) && ready() }
+        if (!here) return
+        withContext(Dispatchers.Main) {
+            // Play draws it over the app's window: not before the window is in front, and not over a dialog.
+            withTimeoutOrNull(WINDOW_WAIT_MS) { while (!activity.hasWindowFocus()) delay(200) } ?: return@withContext
+            val params = InAppMessageParams.newBuilder()
+                .addInAppMessageCategoryToShow(InAppMessageParams.InAppMessageCategoryId.TRANSACTIONAL)
+                .build()
+            val asked = client.showInAppMessages(activity, params) { answer ->
+                Log.i(TAG, "payment message: answer ${answer.responseCode}")
+                if (answer.responseCode == InAppMessageResult.InAppMessageResponseCode.SUBSCRIPTION_STATUS_UPDATED) {
+                    scope.launch { paymentPutRight(answer.purchaseToken) }
+                }
+            }
+            if (asked.responseCode != BillingClient.BillingResponseCode.OK) Log.w(TAG, "payment message: ${describe(asked)}")
+        }
+    }
+
+    /** The purchase whose payment has just gone through: to the head, and the key's new term into the app. */
+    private suspend fun paymentPutRight(token: String?) {
+        if (token.isNullOrBlank()) return restore(force = true)
+        val key = take(token, PRODUCT_ID) as? PlayKeys.Outcome.Key ?: return
+        PlayKeys.refresh(Application.application, key.url)
     }
 
     private val restoring = Mutex()

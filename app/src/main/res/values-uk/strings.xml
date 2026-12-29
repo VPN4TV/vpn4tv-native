@@ -231,6 +231,7 @@
     <string name="action_vpn_settings">Налаштування VPN в Android</string>
     <string name="error_start_failed">Не вдалося запустити VPN. Перезапустіть застосунок; якщо не допоможе — напишіть у підтримку.</string>
     <string name="error_restarting">VPN не запустився — застосунок перезапускається. Потім підключіться ще раз.</string>
+    <string name="error_connecting_again">VPN не встиг запуститися. Застосунок перезапуститься й підключиться сам.</string>
     <string name="error_system_refused">Android не дав запустити VPN у фоні. Відкрийте VPN4TV і підключіться ще раз.</string>
     <string name="error_no_vpn_permission">У VPN4TV немає дозволу на VPN — найімовірніше, його забрав інший VPN-застосунок. Підключіться ще раз і дозвольте запит.</string>
     <string name="error_empty_key">Ключ не знайдено або в ньому немає серверів. Оновіть ключ або додайте його заново.</string>
@@ -321,7 +322,8 @@
         <item quantity="many">%d днів безкоштовно</item>
         <item quantity="other">%d дня безкоштовно</item>
     </plurals>
-    <string name="play_renews">Підписка поновлюється сама, доки ви не скасуєте її в Google Play. Безкоштовний період надається один раз на обліковий запис Google.</string>
+    <string name="play_renews">Підписка поновлюється сама, доки ви не скасуєте її в Google Play.</string>
+    <string name="play_renews_trial">Підписка поновлюється сама, доки ви не скасуєте її в Google Play. Безкоштовний період надається один раз на обліковий запис Google.</string>
     <string name="play_unavailable">Купівля в Google Play зараз недоступна: %1$s</string>
     <string name="play_pending">Оплата ще обробляється. Ключ з’явиться, коли Google її підтвердить.</string>
     <string name="play_setup_telegram">Зручно налаштувати через Telegram</string>

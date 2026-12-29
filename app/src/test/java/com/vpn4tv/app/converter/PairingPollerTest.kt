@@ -261,6 +261,104 @@ class PairingPollerTest {
         assertNull(got.tryReceive().getOrNull())
     }
 
+    // ---- the mirrors of the signed list
+
+    private val door = "https://door.example/"
+    private val other = "https://other.example/"
+
+    /** [known]: the mirror that worked within the day; [others]: every other one, [asked] counts the questions for them. */
+    private inner class Doors(val known: List<String> = emptyList(), val others: List<String> = emptyList()) : PairingPoller.Doors {
+        val asked = java.util.concurrent.atomic.AtomicInteger(0)
+        val answered = java.util.concurrent.CopyOnWriteArrayList<String>()
+        override suspend fun known(id: String) = known.map { it + id }
+        override suspend fun others(id: String): List<String> { asked.incrementAndGet(); return others.map { it + id } }
+        override fun answered(url: String) { answered += url }
+    }
+
+    private fun withDoors(doors: Doors, doorsMs: Long = 60_000) = PairingPoller(
+        ask = { url, connected ->
+            val call = Call(url, connected)
+            calls.send(call)
+            try {
+                call.reply.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                call.letGo.complete(Unit)
+                throw e
+            }
+        },
+        addresses = { id -> listOf(api + id, bell + id) },
+        working = working, doors = doors,
+        joinAfterMs = 60_000, doorsAfterMs = doorsMs, steadyAfterMs = 1, silentAfterMs = 60_000, pauseMs = 1, longPauseMs = 60_000,
+    )
+
+    @Test
+    fun aMirrorIsAskedWhenBothUsualAddressesFail() = run {
+        val doors = Doors(others = listOf(door))
+        val answer = async { withDoors(doors).poll("id") }
+        next(api + "id").fails()
+        next(bell + "id").fails()
+        next(door + "id").reply.complete("{\"type\":\"user_info\"}")
+        assertTrue(answer.await() is PairingPoller.Answer.Data)
+        assertEquals(listOf(door + "id"), doors.answered)
+        assertEquals("a mirror has no place among the usual two", 0, working.place)
+    }
+
+    @Test
+    fun aSilentNetworkBringsTheMirrorsInToo() = run {
+        val doors = Doors(others = listOf(door, other))
+        val answer = async { withDoors(doors, doorsMs = 1).poll("id") }
+        val silent = next(api + "id")
+        val urls = setOf(calls.receive(), calls.receive()).onEach { if (it.url == other + "id") it.reply.complete("{\"type\":\"timeout\"}") }.map { it.url }.toSet()
+        assertEquals(setOf(door + "id", other + "id"), urls)
+        assertEquals(PairingPoller.Answer.Nothing, answer.await())
+        silent.letGo.await()
+        assertEquals(1, doors.asked.get())
+    }
+
+    @Test
+    fun theMirrorThatWorkedIsAskedAlongWithTheFirst() = run {
+        val doors = Doors(known = listOf(door), others = listOf(door, other))
+        val answer = async { withDoors(doors).poll("id") }
+        val both = listOf(calls.receive(), calls.receive())
+        assertEquals(setOf(api + "id", door + "id"), both.map { it.url }.toSet())
+        both.first { it.url == door + "id" }.reply.complete("{\"type\":\"timeout\"}")
+        assertEquals(PairingPoller.Answer.Nothing, answer.await())
+        assertEquals("no search for others while one answers", 0, doors.asked.get())
+    }
+
+    @Test
+    fun noMirrorAnswersEither() = run {
+        val doors = Doors(others = listOf(door))
+        val poller = withDoors(doors)
+        val answer = async { poller.poll("id") }
+        next(api + "id").fails()
+        next(bell + "id").fails()
+        next(door + "id").fails()
+        assertEquals(PairingPoller.Answer.Unreachable, answer.await())
+        assertEquals(PairingLink.NoConnection, poller.link.value)
+        assertEquals("once per question", 1, doors.asked.get())
+    }
+
+    @Test
+    fun anEmptyListEndsTheQuestion() = run {
+        val poller = withDoors(Doors())
+        val answer = async { poller.poll("id") }
+        next(api + "id").fails()
+        next(bell + "id").fails()
+        assertEquals(PairingPoller.Answer.Unreachable, answer.await())
+        assertEquals(PairingLink.NoConnection, poller.link.value)
+    }
+
+    @Test
+    fun ourServersOwnErrorBringsNoMirrors() = run {
+        val doors = Doors(others = listOf(door))
+        val answer = async { withDoors(doors).poll("id") }
+        next(api + "id").apply { connect(); fails() }
+        next(bell + "id").apply { connect(); fails() }
+        assertEquals(PairingPoller.Answer.Unreachable, answer.await())
+        assertEquals("the way is open, the server is at fault", 0, doors.asked.get())
+    }
+
     @Test
     fun theRequestItselfConnectsOnlyWithTlsAndLetsGoWhenCancelled() = run {
         // A server that takes the connection and never says a word: what a network does that drops the handshake.

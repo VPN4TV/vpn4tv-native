@@ -75,6 +75,17 @@ class TranslationsTest {
         }
     }
 
+    /** Where Play gives no trial, the purchase screen speaks of none: the same line without its second sentence. */
+    @Test
+    fun theRenewalLineWithoutATrialIsTheOneWithItCutShort() {
+        for (folder in languages.map { "values-$it" } + "values") {
+            val texts = load(File(res, "$folder/strings.xml")).texts
+            val plain = texts["play_renews"] ?: continue
+            val whole = texts.getValue("play_renews_trial")
+            assertTrue("$folder: $plain", whole.startsWith(plain) && whole.length > plain.length + 10)
+        }
+    }
+
     @Test
     fun portugueseOfPortugalOnlyOverridesTheLanguageFolder() {
         val brazilian = load(File(res, "values-pt/strings.xml")).texts

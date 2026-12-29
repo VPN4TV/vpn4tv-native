@@ -231,6 +231,7 @@
     <string name="action_vpn_settings">إعدادات VPN في Android</string>
     <string name="error_start_failed">تعذّر تشغيل VPN. أعد تشغيل التطبيق؛ وإن لم ينفع ذلك فتواصل مع الدعم.</string>
     <string name="error_restarting">لم يبدأ VPN، ولذلك يُعاد تشغيل التطبيق. بعدها اتصل مجددًا.</string>
+    <string name="error_connecting_again">لم يبدأ VPN في الوقت المناسب. سيُعاد تشغيل التطبيق ويتصل من جديد تلقائيًا.</string>
     <string name="error_system_refused">لم يسمح Android بتشغيل VPN في الخلفية. افتح VPN4TV واتصل مجددًا.</string>
     <string name="error_no_vpn_permission">فقد VPN4TV إذن VPN، وغالبًا أخذه تطبيق VPN آخر. اتصل مجددًا واسمح بالطلب.</string>
     <string name="error_empty_key">لم يُعثر على المفتاح أو أنه لا يحتوي على خوادم. حدّثه أو أضفه من جديد.</string>
@@ -329,7 +330,8 @@
         <item quantity="many">%d يومًا مجانًا أولًا</item>
         <item quantity="other">%d يوم مجانًا أولًا</item>
     </plurals>
-    <string name="play_renews">يتجدّد الاشتراك تلقائيًا إلى أن تلغيه في Google Play. تُمنح الفترة التجريبية المجانية مرة واحدة لكل حساب Google.</string>
+    <string name="play_renews">يتجدّد الاشتراك تلقائيًا إلى أن تلغيه في Google Play.</string>
+    <string name="play_renews_trial">يتجدّد الاشتراك تلقائيًا إلى أن تلغيه في Google Play. تُمنح الفترة التجريبية المجانية مرة واحدة لكل حساب Google.</string>
     <string name="play_unavailable">الشراء من Google Play غير متاح حاليًا: %1$s</string>
     <string name="play_pending">ما زالت عملية الدفع قيد المعالجة. سيظهر المفتاح عندما يؤكدها Google.</string>
     <string name="play_setup_telegram">الإعداد بسهولة عبر تيليجرام</string>

@@ -23,7 +23,8 @@ object CrashUpload {
     /**
      * Blocking: true once the receiver took the report. [report]: its name at
      * the client (X-Report), the support code of a user report. [failed]: told
-     * why it did not go, in a few words without addresses of links. [open]:
+     * why it did not go, in a few words without addresses of links. [endpoint]:
+     * the receiver's address at a mirror of the signed list (Mirrors). [open]:
      * the connection to send by; by default the app's own way out, through the
      * VPN while it is up.
      */
@@ -33,13 +34,14 @@ object CrashUpload {
         kind: String,
         report: String? = null,
         failed: ((String) -> Unit)? = null,
+        endpoint: String = ENDPOINT,
         open: (java.net.URL) -> java.net.URLConnection = { it.openConnection() },
     ): Boolean {
         var conn: java.net.HttpURLConnection? = null
         try {
             val body = (if (content.length > 1_500_000) content.take(1_500_000) else content)
                 .toByteArray(Charsets.UTF_8)
-            conn = (open(java.net.URL(ENDPOINT)) as java.net.HttpURLConnection).apply {
+            conn = (open(java.net.URL(endpoint)) as java.net.HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10000
                 readTimeout = 10000

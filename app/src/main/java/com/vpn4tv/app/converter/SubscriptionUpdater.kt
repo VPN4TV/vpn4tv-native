@@ -25,8 +25,8 @@ import java.io.File
 object SubscriptionUpdater {
 
     private const val TAG = "SubscriptionUpdater"
-    /** Longer than the connect watchdog's 45 s, which ends any start stuck in Starting. */
-    private const val START_WAIT_MS = 60_000L
+    /** Longer than the connect watchdog waits (StartAgain.limitMs), which ends any start stuck in Starting. */
+    private const val START_WAIT_MS = 135_000L
 
     /** The subscription answered, but with no server in it: Home says so instead of "check the internet". */
     class EmptyKeyException : IllegalStateException("ключ пуст")

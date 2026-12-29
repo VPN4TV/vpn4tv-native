@@ -21,6 +21,9 @@ data class ServiceError(val reason: Reason, val detail: String? = null) {
         /** The start hung, or the core's files could not be opened: the app restarts itself. */
         Restarting(R.string.error_restarting),
 
+        /** The same, and the app connects once more by itself (StartAgain). */
+        ConnectingAgain(R.string.error_connecting_again),
+
         /** Android would not let the service run in the foreground (a start from the background, at boot). */
         SystemRefused(R.string.error_system_refused),
 

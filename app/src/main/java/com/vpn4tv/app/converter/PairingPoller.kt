@@ -39,6 +39,8 @@ enum class PairingLink { Connecting, Connected, NoConnection }
  * is slow and not closed loses nothing. An address that failed is asked again every [longPauseMs] for as long as the
  * other one is still trying: the mirror may answer with an error while our server restarts, and a silent api takes
  * a minute or two to give up. The address that answered is the first to be asked from then on.
+ *
+ * Where neither of the two lets anybody in, the mirrors of the signed list are asked as well ([Doors]).
  */
 class PairingPoller(
     /**
@@ -49,7 +51,9 @@ class PairingPoller(
     /** The addresses for an id, the main one first. */
     private val addresses: (id: String) -> List<String>,
     private val working: Working = lastWorking,
+    private val doors: Doors = Doors.None,
     private val joinAfterMs: Long = 5_000,
+    private val doorsAfterMs: Long = 10_000,
     private val steadyAfterMs: Long = 1_500,
     private val silentAfterMs: Long = 20_000,
     private val pauseMs: Long = 1_000,
@@ -57,6 +61,24 @@ class PairingPoller(
 ) {
     /** Which of the addresses answered last: its place in the list. */
     class Working { @Volatile var place = 0 }
+
+    /** The mirrors of the signed list ([Mirrors]), asked beside the two addresses the app knows. */
+    interface Doors {
+        /** The address for an id at the mirror that let a request through within the day: asked along with the first. */
+        suspend fun known(id: String): List<String>
+
+        /** At every other mirror: once per question, when neither of the usual addresses has connected. */
+        suspend fun others(id: String): List<String>
+
+        /** The server answered at [url], a mirror's or not. */
+        fun answered(url: String)
+
+        object None : Doors {
+            override suspend fun known(id: String) = emptyList<String>()
+            override suspend fun others(id: String) = emptyList<String>()
+            override fun answered(url: String) = Unit
+        }
+    }
 
     sealed interface Answer {
         /** What the bot sent. */
@@ -73,6 +95,10 @@ class PairingPoller(
         /** The first address has had its time to connect: the others too. */
         object Join : Event
         class Again(val place: Int) : Event
+        /** None of the usual addresses has connected in its time: the others of the list. */
+        object Doors : Event
+        /** More addresses to ask at, [others] when these were the last there are. */
+        class More(val urls: List<String>, val others: Boolean) : Event
     }
 
     private val linkState = MutableStateFlow(PairingLink.Connecting)
@@ -104,7 +130,8 @@ class PairingPoller(
 
     /** One question, at one address or at both; the first answer ends it. */
     suspend fun poll(id: String): Answer = coroutineScope {
-        val urls = addresses(id)
+        val urls = addresses(id).toMutableList()
+        val usual = urls.size
         val order = urls.indices.sortedByDescending { it == working.place }
         val events = Channel<Event>(Channel.UNLIMITED)
         val connected = AtomicBoolean(false)
@@ -113,6 +140,9 @@ class PairingPoller(
         val asked = HashSet<Int>()
         var open = 0
         var reached = false
+        /** The other mirrors have been asked for; and whether their addresses are still to come. */
+        var othersAsked = false
+        var othersDue = false
 
         fun askAt(place: Int) {
             asked += place
@@ -133,6 +163,13 @@ class PairingPoller(
             }
         }
 
+        fun askOthers() {
+            if (othersAsked) return
+            othersAsked = true
+            othersDue = true
+            launch { events.send(Event.More(doors.others(id), others = true)) }
+        }
+
         val silence = launch {
             delay(silentAfterMs)
             if (standing.get() == 0 && !reached) linkState.value = PairingLink.NoConnection
@@ -143,22 +180,47 @@ class PairingPoller(
             // Not even a connection yet: the other address too, the first goes on.
             if (!connected.get()) events.send(Event.Join)
         }
+        launch { doors.known(id).takeIf { it.isNotEmpty() }?.let { events.send(Event.More(it, others = false)) } }
+        launch {
+            delay(doorsAfterMs)
+            if (!connected.get()) events.send(Event.Doors)
+        }
         var answer: Answer? = null
         while (answer == null) {
             when (val event = events.receive()) {
                 Event.Join -> order.filter { it !in asked }.forEach { askAt(it) }
+                Event.Doors -> askOthers()
+                is Event.More -> {
+                    if (event.others) othersDue = false
+                    for (url in event.urls) {
+                        if (url in urls) continue
+                        urls += url
+                        askAt(urls.lastIndex)
+                    }
+                    // Nothing new, and the usual ones have given up meanwhile. The other id may have its connection.
+                    if (open == 0 && !othersDue) {
+                        if (standing.get() == 0) linkState.value = PairingLink.NoConnection
+                        answer = Answer.Unreachable
+                    }
+                }
                 // Not while the other one holds the question.
                 is Event.Again -> if (here.get() == 0) askAt(event.place)
                 is Event.End -> {
                     open--
                     if (event.stood) reached = true
                     if (event.json != null) {
-                        working.place = event.place
+                        // A mirror has no place among the usual ones; [doors] remembers it.
+                        if (event.place < usual) working.place = event.place
+                        doors.answered(urls[event.place])
                         linkState.value = PairingLink.Connected
                         answer = if (event.json.optString("type") == "timeout") Answer.Nothing else Answer.Data(event.json)
                     } else {
                         order.firstOrNull { it !in asked }?.let { askAt(it) }
-                        if (open > 0) {
+                        // Every address has failed and none was even reached: the network is shut to them.
+                        if (open == 0 && !reached) askOthers()
+                        if (open == 0 && othersDue) {
+                            // Their addresses are on the way.
+                        } else if (open > 0) {
                             // The other one may be silent for minutes: this one again meanwhile.
                             launch {
                                 delay(longPauseMs)
@@ -241,12 +303,12 @@ class PairingPoller(
                     // it is up: the screen turns it off when it opens, but not one that is still connecting, that
                     // does not end, or that Android brings back (always-on), and a key whose time is over leaves
                     // a tunnel with nothing behind it.
-                    val conn = HwidService.openConnectionPastOurVpn(url)
-                    connection.set(conn)
-                    if (!waiting.isActive) throw java.io.IOException("not waited for any more")
-                    conn.connectTimeout = TIMEOUT_MS
-                    conn.readTimeout = TIMEOUT_MS
-                    conn.connect()
+                    val conn = HwidService.connected(url, pastVpn = true) {
+                        connection.set(it)
+                        if (!waiting.isActive) throw java.io.IOException("not waited for any more")
+                        it.connectTimeout = TIMEOUT_MS
+                        it.readTimeout = TIMEOUT_MS
+                    }
                     // Up to Android 7 closing does not end a connect: not asked any more after all, the server would
                     // give the key to a question nobody waits for.
                     if (!waiting.isActive) throw java.io.IOException("not waited for any more")

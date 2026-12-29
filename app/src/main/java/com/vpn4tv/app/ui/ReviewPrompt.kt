@@ -10,6 +10,8 @@ import com.google.android.play.core.review.ReviewManagerFactory
 import com.vpn4tv.app.bg.UsageMilestones
 import com.vpn4tv.app.bg.UsageMilestones.Rating
 import com.vpn4tv.app.database.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * A rating in Google Play, asked for once the VPN has worked on five
@@ -66,11 +68,29 @@ object ReviewPrompt {
         panelFirst = Device.isTv,
     )
 
-    /** Asks for a rating the way that is due; whether anything was asked. */
-    fun ask(activity: Activity): Boolean = when (due(activity)) {
-        Rating.Card -> { launchCard(activity); true }
-        Rating.Panel -> { showPanel(); true }
-        Rating.None -> false
+    /**
+     * Asks for a rating the way that is due; whether anything was asked. What was asked and when is read and written
+     * off the main thread: on a TV whose storage is busy it took seconds (Xiaomi MOOQ1 and MOSR1, «not responding»
+     * as the panel opened).
+     */
+    suspend fun ask(activity: Activity): Boolean {
+        val rating = withContext(Dispatchers.IO) {
+            due(activity).also { rating ->
+                when (rating) {
+                    // Counted as asked before Play answers, and before the panel shows.
+                    Rating.Card -> Settings.reviewAskedAt = stamp()
+                    Rating.Panel -> Settings.ratePanelAt = stamp()
+                    Rating.None -> return@also
+                }
+                UsageMilestones.save(UsageMilestones.asked(UsageMilestones.load()))
+            }
+        }
+        when (rating) {
+            Rating.Card -> launchCard(activity)
+            Rating.Panel -> showPanel()
+            Rating.None -> return false
+        }
+        return true
     }
 
     /**
@@ -79,8 +99,7 @@ object ReviewPrompt {
      * network: the task fails and the user is told nothing (Google's advice).
      */
     private fun launchCard(activity: Activity) {
-        Settings.reviewAskedAt = stamp()
-        UsageMilestones.save(UsageMilestones.asked(UsageMilestones.load()))
+        if (activity.isFinishing || activity.isDestroyed) return
         try {
             val manager = ReviewManagerFactory.create(activity)
             manager.requestReviewFlow().addOnCompleteListener { request ->
@@ -104,11 +123,7 @@ object ReviewPrompt {
     }
 
     /** The app's own request, as a dialog on the phone and the TV (AppMessages). Shown once, whatever the answer. */
-    private fun showPanel() {
-        Settings.ratePanelAt = stamp()
-        UsageMilestones.save(UsageMilestones.asked(UsageMilestones.load()))
-        AppMessages.post(AppMessage.RateOffer)
-    }
+    private fun showPanel() = AppMessages.post(AppMessage.RateOffer)
 
     /**
      * "Rate" on the app's own request and "Rate the app" in Settings: the

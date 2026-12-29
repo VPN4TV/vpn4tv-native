@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.vpn4tv.app.R
 import com.vpn4tv.app.billing.PlayBilling
 import kotlinx.coroutines.launch
@@ -118,7 +121,10 @@ fun PlayPurchaseSection(onKeyAdded: () -> Unit, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                Label(stringResource(R.string.play_renews), muted = true)
+                // A word about the trial only where Play gives one: not in every country (from 2026-12-29 none in
+                // eleven Arab ones), and not to an account that has had it.
+                val trial = list.any { it.trialDays > 0 }
+                Label(stringResource(if (trial) R.string.play_renews_trial else R.string.play_renews), muted = true)
             }
         }
         message?.let {
@@ -150,6 +156,17 @@ private fun Label(text: String, title: Boolean = false, muted: Boolean = false, 
 fun rememberBuysInPlay(): Boolean {
     val country by androidx.compose.runtime.produceState(PlayBilling.knownCountry()) { value = PlayBilling.country() }
     return PlayBilling.buysInPlay(country)
+}
+
+/** On Home: Google's message about a payment that did not go through, if there is one ([PlayBilling.showPaymentMessage]). */
+@Composable
+fun PaymentMessageOnOpen() {
+    val context = LocalContext.current
+    val home = LocalLifecycleOwner.current
+    LaunchedEffect(home) {
+        val activity = context.findActivity() ?: return@LaunchedEffect
+        home.repeatOnLifecycle(Lifecycle.State.RESUMED) { PlayBilling.showPaymentMessage(activity) }
+    }
 }
 
 private fun termOf(basePlanId: String): Int = when (basePlanId) {

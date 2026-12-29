@@ -48,6 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import com.vpn4tv.app.R
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,6 +126,10 @@ fun AppNavigation(
     // Settings DB has been wiped).
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
+        // The first screen stands: NavHost sets the graph while it is laid out, and a keys' list that was read
+        // sooner went on to a controller without one («You must call setGraph() before calling getGraph()», the
+        // very first launch on a phone, Google Play, December 2026).
+        navController.currentBackStackEntryFlow.first()
         val profiles = withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.vpn4tv.app.database.ProfileManager.list()
         }

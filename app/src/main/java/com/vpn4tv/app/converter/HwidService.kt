@@ -93,6 +93,10 @@ object HwidService {
     private const val PRIMARY_ATTEMPTS = 2
     private const val PRIMARY_TIMEOUT_MS = 5000
 
+    /** bell's first try, and a try at a mirror of the signed list ([Mirrors]): where all of ours is closed, the
+     *  next door should not wait for half a minute behind each of them. bell's later tries keep the full time. */
+    private const val DOOR_TIMEOUT_MS = 15000
+
     /** Ends a quick try at [PRIMARY_TIMEOUT_MS] whatever the connection is
      *  doing: connect/read timeouts count per address and per read, and the
      *  HTTP stack moves on to the next of api's addresses (two IPv4, two IPv6)
@@ -111,6 +115,10 @@ object HwidService {
      * unreachable from the user's network (ISP blocks, TSPU interference).
      * `onProgress` fires on every attempt so the UI can show a counter.
      *
+     * When neither of the two answers, a key of ours is asked for at the
+     * mirrors of the signed list, once each, before bell's remaining tries;
+     * one that worked within the last day comes before everything ([Mirrors]).
+     *
      * While the VPN is up the download goes through it, as the app's other
      * traffic does; when that fails for any reason but the server's own answer,
      * each server is asked once past the VPN as well ([pastTheVpn]).
@@ -128,6 +136,15 @@ object HwidService {
         /** The mirror before the main address: it has just answered where the main one has not (PairingPoller). */
         mirrorFirst: Boolean = false,
     ): SubscriptionResponse {
+        val path = pathAtOurs(url)
+        val door = if (path != null) Mirrors.lastDoor() else null
+        // What a mirror's server refused with: said at the end, when nobody else has answered. Not at once, for a
+        // mirror may be out of order itself.
+        val refused = ArrayList<ServerAnswered>()
+        if (door != null) {
+            onProgress?.invoke(RetryProgress(1, 1, true))
+            throughDoor(context, door.base + path, refused)?.let { return it }
+        }
         val endpoints = endpointsWithMirror(url).let { if (mirrorFirst) it.reversed() else it }
         if (pastVpnFirst) {
             for ((index, endpoint) in endpoints.withIndex()) {
@@ -140,20 +157,29 @@ object HwidService {
         // a minute and a half to fail on a tunnel that carried nothing (emulator, 2026-12-02).
         val chainThrough = pastVpnNetwork() == null
         var lastError: Exception? = null
+        // One of ours that was reached and refused: the way is open, other doors would hear the same.
+        var answered = false
+        var doorsTried = false
         for ((endpointIdx, endpoint) in endpoints.withIndex()) {
             val isMirror = endpoint != url
             val quick = endpointIdx == 0 && endpoints.size > 1
             val attempts = if (quick) PRIMARY_ATTEMPTS else MAX_ATTEMPTS
-            val timeoutMs = if (quick) PRIMARY_TIMEOUT_MS else TIMEOUT_MS
             for (attempt in 1..attempts) {
+                val beforeDoors = path != null && endpointIdx == endpoints.lastIndex && attempt == 1
+                val timeoutMs = if (quick) PRIMARY_TIMEOUT_MS else if (beforeDoors) DOOR_TIMEOUT_MS else TIMEOUT_MS
                 onProgress?.invoke(RetryProgress(attempt, attempts, isMirror))
                 try {
                     return fetchSubscriptionOnce(context, endpoint, timeoutMs, hardDeadline = quick, chain = chainThrough)
+                        .also { if (path != null) Mirrors.worked(endpoint) }
                 } catch (e: java.net.SocketTimeoutException) {
                     lastError = e
                     android.util.Log.w("HwidService", "fetchSubscription timeout ${attempt}/${attempts} @ ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)}")
                     com.vpn4tv.app.utils.SupportNotes.add("key: no answer from ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)} (try $attempt of $attempts)")
                     if (attempt == 1) pastTheVpn(context, endpoint, timeoutMs, quick)?.let { return it }
+                    if (beforeDoors && !answered) {
+                        doorsTried = true
+                        throughOtherDoors(context, path!!, door, onProgress, refused)?.let { return it }
+                    }
                     if (attempt < attempts) Thread.sleep(1000L)
                 } catch (e: java.io.IOException) {
                     // Non-timeout IO (reset, 5xx) — jump to mirror without retries
@@ -164,16 +190,57 @@ object HwidService {
                         "key: ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)} failed: ${e.javaClass.simpleName}: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(e.message)}",
                     )
                     // The server answered: the way to it is fine, another way would hear the same.
-                    if (e !is ServerAnswered) pastTheVpn(context, endpoint, timeoutMs, quick)?.let { return it }
+                    if (e is ServerAnswered) answered = true else pastTheVpn(context, endpoint, timeoutMs, quick)?.let { return it }
                     break
                 }
             }
         }
+        if (path != null && !answered && !doorsTried) throughOtherDoors(context, path, door, onProgress, refused)?.let { return it }
+        if (!answered) refused.firstOrNull()?.let { throw it }
         throw lastError ?: java.net.SocketTimeoutException("all subscription endpoints exhausted")
     }
 
-    /** The key server answered with an error status: the way to it works. */
-    class ServerAnswered(message: String) : java.io.IOException(message)
+    /**
+     * What of [url] stays the same at every door of our key server, «/configs/…», or null when the link is not to
+     * our server by the names the app knows.
+     */
+    private fun pathAtOurs(url: String): String? =
+        runCatching { URL(url) }.getOrNull()?.takeIf { it.protocol == "https" && it.host?.lowercase() in INFRA_HOSTS }?.file
+
+    /** The mirrors of the signed list, [tried] apart, once each and in their order; the list is asked for anew first. */
+    private fun throughOtherDoors(
+        context: Context, path: String, tried: Mirrors.Mirror?, onProgress: ((RetryProgress) -> Unit)?,
+        refused: MutableList<ServerAnswered>,
+    ): SubscriptionResponse? {
+        Mirrors.refresh(pastVpnNetwork())
+        val doors = Mirrors.addresses(path, except = tried)
+        for ((index, endpoint) in doors.withIndex()) {
+            onProgress?.invoke(RetryProgress(index + 1, doors.size, true))
+            throughDoor(context, endpoint, refused)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * One try at a mirror of the signed list: past the VPN while there is one to go past, for the usual two did not
+     * answer through it either, then the app's usual way. Null when it did not work out; a refusal of the server
+     * itself (a key that is no more) goes into [refused].
+     */
+    private fun throughDoor(context: Context, endpoint: String, refused: MutableList<ServerAnswered>): SubscriptionResponse? {
+        val answer = pastTheVpn(context, endpoint, DOOR_TIMEOUT_MS, quick = false) ?: try {
+            fetchSubscriptionOnce(context, endpoint, DOOR_TIMEOUT_MS, hardDeadline = false, chain = pastVpnNetwork() == null)
+        } catch (e: java.io.IOException) {
+            if (e is ServerAnswered && e.code in 400..499) refused += e
+            com.vpn4tv.app.utils.SupportNotes.add(
+                "key: ${com.vpn4tv.app.utils.LogPrivacy.link(endpoint)} failed: ${e.javaClass.simpleName}: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(e.message)}",
+            )
+            null
+        }
+        return answer?.also { Mirrors.worked(endpoint) }
+    }
+
+    /** The key server answered with an error status, [code]: the way to it works. */
+    class ServerAnswered(message: String, val code: Int) : java.io.IOException(message)
 
     /**
      * One more try at [endpoint] past the VPN, by the network the core goes
@@ -226,18 +293,17 @@ object HwidService {
         via: android.net.Network? = null,
         chain: Boolean = true,
     ): SubscriptionResponse {
-        val conn = openConnectionWithDnsFallback(url, via, chain)
         // The connection may go to an address with the name in the Host header: ours by the link, not by conn.url.
         val notice = if (ownServer(url)) com.vpn4tv.app.utils.ExitReasons.pendingGuardNotice(context) else null
-        notice?.let { conn.setRequestProperty(VPN_ENDED_HEADER, it) }
-        if (!hardDeadline) return readSubscription(context, conn, timeoutMs, notice)
+        val conn = open(url, via, chain) { prepare(context, it, timeoutMs, notice) }
+        if (!hardDeadline) return readSubscription(context, conn, notice)
         val expired = java.util.concurrent.atomic.AtomicBoolean(false)
         val deadline = quickDeadlines.schedule(
             { expired.set(true); conn.disconnect() },
             timeoutMs.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS,
         )
         try {
-            return readSubscription(context, conn, timeoutMs, notice)
+            return readSubscription(context, conn, notice)
         } catch (e: java.io.IOException) {
             // disconnect() surfaces as "socket closed"/"canceled": still a timeout to the retry loop.
             if (expired.get() && e !is java.net.SocketTimeoutException) {
@@ -255,11 +321,15 @@ object HwidService {
      */
     internal const val VPN_ENDED_HEADER = "x-vpn4tv-vpn-ended"
 
-    /** A link to our own key server or its mirror, by the name in the link. */
-    internal fun ownServer(url: String): Boolean =
-        runCatching { URL(url).host?.lowercase() }.getOrNull() in INFRA_HOSTS
+    /** A link to our own key server or one of its mirrors, by the name in the link. */
+    internal fun ownServer(url: String): Boolean {
+        val host = runCatching { URL(url).host?.lowercase() }.getOrNull()
+        return host in INFRA_HOSTS || Mirrors.knows(host)
+    }
 
-    private fun readSubscription(context: Context, conn: HttpURLConnection, timeoutMs: Int, notice: String?): SubscriptionResponse {
+    /** What the key server is told, and the limits: before the connection is made. */
+    private fun prepare(context: Context, conn: HttpURLConnection, timeoutMs: Int, notice: String?) {
+        notice?.let { conn.setRequestProperty(VPN_ENDED_HEADER, it) }
         conn.setRequestProperty("x-hwid", getHwid(context))
         conn.setRequestProperty("x-device-os", "Android")
         conn.setRequestProperty("x-ver-os", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
@@ -274,6 +344,9 @@ object HwidService {
         conn.setRequestProperty("User-Agent", "VPN4TV-Native/${BuildConfig.VERSION_NAME}")
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
+    }
+
+    private fun readSubscription(context: Context, conn: HttpURLConnection, notice: String?): SubscriptionResponse {
         // Cap body at 2 MB — a real subscription is at most a few hundred
         // KB. Without this, a misconfigured server returning a huge
         // response (or an accidental redirect to a binary file) blows up
@@ -284,7 +357,7 @@ object HwidService {
         // for it names the whole link, the key's token included, and that text
         // reaches the log and the error the user sees. Same IOException as before.
         val code = conn.responseCode
-        if (code >= 400) throw ServerAnswered("HTTP $code from ${conn.url.host}")
+        if (code >= 400) throw ServerAnswered("HTTP $code from ${conn.url.host}", code)
         notice?.let { com.vpn4tv.app.utils.ExitReasons.guardNoticeDelivered(context, it) }
         val input = conn.inputStream
         val buf = ByteArray(maxBytes + 1)
@@ -323,6 +396,63 @@ object HwidService {
         val mirror = url.replace("//api.vpn4tv.com/", "//bell.a4e.ar/")
         return if (mirror != url) listOf(url, mirror) else listOf(url)
     }
+
+    /**
+     * The addresses to try for a request to our server, [url] at api.vpn4tv.com, in their order: the mirror that
+     * worked within the day, the usual two, and then, only when somebody asks for more after all of these, every
+     * other mirror of the signed list, asked for anew. [more] false ends them there: the server was reached, and
+     * other doors would hear the same. Whoever got an answer says so to [Mirrors.worked].
+     */
+    fun waysTo(url: String, more: () -> Boolean = { true }): Sequence<String> = sequence {
+        val path = pathAtOurs(url)
+        val door = if (path != null) Mirrors.lastDoor() else null
+        if (door != null) yield(door.base + path)
+        yieldAll(endpointsWithMirror(url))
+        if (path != null && more()) {
+            Mirrors.refresh(pastVpnNetwork())
+            yieldAll(Mirrors.addresses(path, except = door))
+        }
+    }
+
+    /**
+     * A request to [url], [set] up and ready to be read or written to. One to a mirror of the signed list is
+     * connected already: by the mirror's name, and when that does not work out, by the addresses the list gives for
+     * it, for a DNS that does not know the name or gives another address.
+     */
+    private fun open(
+        url: String, via: android.net.Network?, chain: Boolean, set: (HttpURLConnection) -> Unit,
+    ): HttpURLConnection {
+        val host = URL(url).host
+        if (!Mirrors.knows(host)) return openConnectionWithDnsFallback(url, via, chain).also(set)
+        val ips = Mirrors.ipsOf(host)
+        val byName = try {
+            // Our own addresses for it are at hand: no need to go through the DoH servers.
+            return openConnectionWithDnsFallback(url, via, chain && ips.isEmpty()).also { set(it); it.connect() }
+        } catch (e: java.io.IOException) {
+            e
+        }
+        val known = runCatching {
+            (via?.getAllByName(host) ?: java.net.InetAddress.getAllByName(host)).map { it.hostAddress }
+        }.getOrDefault(emptyList())
+        for (ip in ips - known.filterNotNull().toSet()) {
+            try {
+                return byAddress(url, ip, host, via).also { set(it); it.connect() }
+            } catch (e: java.io.IOException) {
+                android.util.Log.w("HwidService", "$host by its address: ${com.vpn4tv.app.utils.LogPrivacy.redactLinks(e.message)}")
+            }
+        }
+        throw byName
+    }
+
+    /** As [open], past our VPN while that is up, and connected whichever server it is ([PairingPoller], PlayKeys). */
+    fun connected(url: String, pastVpn: Boolean, set: (HttpURLConnection) -> Unit): HttpURLConnection =
+        open(url, if (pastVpn) pastVpnNetwork() else null, chain = true, set).also { it.connect() }
+
+    /** The signed list asked for anew, past our VPN while that is up. Blocking. */
+    fun refreshMirrors() = Mirrors.refresh(pastVpnNetwork())
+
+    /** One of the places the signed list lies in ([Mirrors]). */
+    internal fun openPlace(url: String, via: android.net.Network?): HttpURLConnection = openConnectionWithDnsFallback(url, via)
 
     /** Body-only shim so existing callers keep compiling during the transition. */
     fun downloadSubscription(context: Context, url: String): String =
@@ -413,6 +543,59 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
 -----END CERTIFICATE-----
 """
 
+        /*
+         * Google's own roots, for two of the places the signed list of mirrors lies in (Mirrors). An old device trusts
+         * them only through GlobalSign's signature over them, and that ends on 2028-01-28.
+         */
+        private const val GTS_ROOT_R1 = """
+-----BEGIN CERTIFICATE-----
+MIIFVzCCAz+gAwIBAgINAgPlk28xsBNJiGuiFzANBgkqhkiG9w0BAQwFADBHMQsw
+CQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2VzIExMQzEU
+MBIGA1UEAxMLR1RTIFJvb3QgUjEwHhcNMTYwNjIyMDAwMDAwWhcNMzYwNjIyMDAw
+MDAwWjBHMQswCQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZp
+Y2VzIExMQzEUMBIGA1UEAxMLR1RTIFJvb3QgUjEwggIiMA0GCSqGSIb3DQEBAQUA
+A4ICDwAwggIKAoICAQC2EQKLHuOhd5s73L+UPreVp0A8of2C+X0yBoJx9vaMf/vo
+27xqLpeXo4xL+Sv2sfnOhB2x+cWX3u+58qPpvBKJXqeqUqv4IyfLpLGcY9vXmX7w
+Cl7raKb0xlpHDU0QM+NOsROjyBhsS+z8CZDfnWQpJSMHobTSPS5g4M/SCYe7zUjw
+TcLCeoiKu7rPWRnWr4+wB7CeMfGCwcDfLqZtbBkOtdh+JhpFAz2weaSUKK0Pfybl
+qAj+lug8aJRT7oM6iCsVlgmy4HqMLnXWnOunVmSPlk9orj2XwoSPwLxAwAtcvfaH
+szVsrBhQf4TgTM2S0yDpM7xSma8ytSmzJSq0SPly4cpk9+aCEI3oncKKiPo4Zor8
+Y/kB+Xj9e1x3+naH+uzfsQ55lVe0vSbv1gHR6xYKu44LtcXFilWr06zqkUspzBmk
+MiVOKvFlRNACzqrOSbTqn3yDsEB750Orp2yjj32JgfpMpf/VjsPOS+C12LOORc92
+wO1AK/1TD7Cn1TsNsYqiA94xrcx36m97PtbfkSIS5r762DL8EGMUUXLeXdYWk70p
+aDPvOmbsB4om3xPXV2V4J95eSRQAogB/mqghtqmxlbCluQ0WEdrHbEg8QOB+DVrN
+VjzRlwW5y0vtOUucxD/SVRNuJLDWcfr0wbrM7Rv1/oFB2ACYPTrIrnqYNxgFlQID
+AQABo0IwQDAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4E
+FgQU5K8rJnEaK0gnhS9SZizv8IkTcT4wDQYJKoZIhvcNAQEMBQADggIBAJ+qQibb
+C5u+/x6Wki4+omVKapi6Ist9wTrYggoGxval3sBOh2Z5ofmmWJyq+bXmYOfg6LEe
+QkEzCzc9zolwFcq1JKjPa7XSQCGYzyI0zzvFIoTgxQ6KfF2I5DUkzps+GlQebtuy
+h6f88/qBVRRiClmpIgUxPoLW7ttXNLwzldMXG+gnoot7TiYaelpkttGsN/H9oPM4
+7HLwEXWdyzRSjeZ2axfG34arJ45JK3VmgRAhpuo+9K4l/3wV3s6MJT/KYnAK9y8J
+ZgfIPxz88NtFMN9iiMG1D53Dn0reWVlHxYciNuaCp+0KueIHoI17eko8cdLiA6Ef
+MgfdG+RCzgwARWGAtQsgWSl4vflVy2PFPEz0tv/bal8xa5meLMFrUKTX5hgUvYU/
+Z6tGn6D/Qqc6f1zLXbBwHSs09dR2CQzreExZBfMzQsNhFRAbd03OIozUhfJFfbdT
+6u9AWpQKXCBfTkBdYiJ23//OYb2MI3jSNwLgjt7RETeJ9r/tSQdirpLsQBqvFAnZ
+0E6yove+7u7Y/9waLd64NnHi/Hm3lCXRSHNboTXns5lndcEZOitHTtNCjv0xyBZm
+2tIMPNuzjsmhDYAPexZ3FL//2wmUspO8IFgV6dtxQ/PeEMMA3KgqlbbC1j+Qa3bb
+bP6MvPJwNQzcmRk13NfIRmPVNnGuV/u3gm3c
+-----END CERTIFICATE-----
+"""
+        private const val GTS_ROOT_R4 = """
+-----BEGIN CERTIFICATE-----
+MIICCTCCAY6gAwIBAgINAgPlwGjvYxqccpBQUjAKBggqhkjOPQQDAzBHMQswCQYD
+VQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2VzIExMQzEUMBIG
+A1UEAxMLR1RTIFJvb3QgUjQwHhcNMTYwNjIyMDAwMDAwWhcNMzYwNjIyMDAwMDAw
+WjBHMQswCQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2Vz
+IExMQzEUMBIGA1UEAxMLR1RTIFJvb3QgUjQwdjAQBgcqhkjOPQIBBgUrgQQAIgNi
+AATzdHOnaItgrkO4NcWBMHtLSZ37wWHO5t5GvWvVYRg1rkDdc/eJkTBa6zzuhXyi
+QHY7qca4R9gq55KRanPpsXI5nymfopjTX15YhmUPoYRlBtHci8nHc8iMai/lxKvR
+HYqjQjBAMA4GA1UdDwEB/wQEAwIBhjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQW
+BBSATNbrdP9JNqPV2Py1PsVq8JQdjDAKBggqhkjOPQQDAwNpADBmAjEA6ED/g94D
+9J+uHXqnLrmvT/aDHQ4thQEd0dlq7A/Cr8deVl5c1RxYIigL9zC2L7F8AjEA8GE8
+p/SgguMh1YQdc4acLa/KNJvxn7kjNuK8YAOdgLOaVsjh4rsUecrNIdSUtUlD
+-----END CERTIFICATE-----
+"""
+
         private fun systemTrustManager(): javax.net.ssl.X509TrustManager {
             val factory = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
             factory.init(null as java.security.KeyStore?)
@@ -423,8 +606,8 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
             val certificates = java.security.cert.CertificateFactory.getInstance("X.509")
             val store = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
             store.load(null, null)
-            listOf(ISRG_ROOT_X1, ISRG_ROOT_X2).forEachIndexed { index, pem ->
-                store.setCertificateEntry("isrg-$index", certificates.generateCertificate(pem.trim().byteInputStream()))
+            listOf(ISRG_ROOT_X1, ISRG_ROOT_X2, GTS_ROOT_R1, GTS_ROOT_R4).forEachIndexed { index, pem ->
+                store.setCertificateEntry("root-$index", certificates.generateCertificate(pem.trim().byteInputStream()))
             }
             val factory = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
             factory.init(store)
@@ -509,68 +692,40 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
             val ip = resolveAllViaDoH(host, via).firstOrNull()
             when {
                 ip != null -> {
-                    // Replace hostname with resolved IP, set Host header manually
-                    val conn = TrustedRoots.apply(open(URL(url.replace(host, ip)), via) as HttpURLConnection)
-                    conn.setRequestProperty("Host", host)
-                    // For HTTPS, SNI is derived from the URL host (now an IP).
-                    // Accept the cert for the original hostname instead.
-                    if (conn is javax.net.ssl.HttpsURLConnection) {
-                        conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { hostname, session ->
-                            hostname == ip || hostname == host ||
-                                javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session)
-                        }
-                    }
                     android.util.Log.i("HwidService", "DoH resolved $host → $ip, connecting directly")
-                    conn
+                    byAddress(url, ip, host, via)
                 }
                 host in INFRA_HOSTS -> {
                     // Total DNS blackout (system + whole DoH chain). Our infra
                     // has a stable address — pin it, with proper SNI so nginx
                     // picks the right vhost/cert.
                     android.util.Log.w("HwidService", "DoH chain dead too — pinning $host → $INFRA_IP (sni=$INFRA_SNI)")
-                    infraPinnedConnection(url, via)
+                    byAddress("https://$INFRA_SNI${URL(url).file}", INFRA_IP, INFRA_SNI, via)
                 }
-                else -> throw java.net.UnknownHostException("DoH fallback also failed for $host")
+                // A mirror of the signed list: its addresses are in the list.
+                else -> Mirrors.ipsOf(host).firstOrNull()?.let { byAddress(url, it, host, via) }
+                    ?: throw java.net.UnknownHostException("DoH fallback also failed for $host")
             }
         }
-    }
-
-    /** Connect to [INFRA_IP] serving the same path, TLS with SNI [INFRA_SNI]
-     *  and certificate checked against [INFRA_SNI] (not the raw IP). */
-    private fun infraPinnedConnection(originalUrl: String, via: android.net.Network?): HttpURLConnection {
-        val parsed = URL(originalUrl)
-        val conn = open(URL("https://$INFRA_IP${parsed.file}"), via) as HttpURLConnection
-        conn.setRequestProperty("Host", INFRA_SNI)
-        if (conn is javax.net.ssl.HttpsURLConnection) {
-            conn.sslSocketFactory = SniSocketFactory(INFRA_SNI)
-            conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, session ->
-                javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(INFRA_SNI, session)
-            }
-        }
-        return conn
     }
 
     /**
-     * SSLSocketFactory that pins the TLS SNI (and certificate identity) to a
-     * fixed hostname regardless of the URL host. Android's conscrypt derives
-     * SNI from the `host` argument of createSocket(socket, host, port, _) —
-     * when the URL host is a raw IP, overriding that argument is the only way
-     * to still present a proper server_name in the ClientHello.
+     * [url] at the address [ip], past DNS: [name] in TLS and in the Host header, and the certificate checked against
+     * it. Until 5.8.9 no name went to the server ([NamedTls]), and one found through DoH was believed with any valid
+     * certificate at all.
      */
-    private class SniSocketFactory(private val sni: String) : javax.net.ssl.SSLSocketFactory() {
-        private val d = TrustedRoots.socketFactory
-        override fun getDefaultCipherSuites(): Array<String> = d.defaultCipherSuites
-        override fun getSupportedCipherSuites(): Array<String> = d.supportedCipherSuites
-        override fun createSocket(s: java.net.Socket, host: String, port: Int, autoClose: Boolean): java.net.Socket =
-            d.createSocket(s, sni, port, autoClose)  // ← the host arg drives SNI
-        override fun createSocket(host: String, port: Int): java.net.Socket =
-            d.createSocket(host, port)
-        override fun createSocket(host: String, port: Int, localHost: java.net.InetAddress, localPort: Int): java.net.Socket =
-            d.createSocket(host, port, localHost, localPort)
-        override fun createSocket(host: java.net.InetAddress, port: Int): java.net.Socket =
-            d.createSocket(host, port)
-        override fun createSocket(address: java.net.InetAddress, port: Int, localAddress: java.net.InetAddress, localPort: Int): java.net.Socket =
-            d.createSocket(address, port, localAddress, localPort)
+    private fun byAddress(url: String, ip: String, name: String, via: android.net.Network?): HttpURLConnection {
+        val from = URL(url)
+        val port = if (from.port == -1) "" else ":${from.port}"
+        val conn = TrustedRoots.apply(open(URL("${from.protocol}://$ip$port${from.file}"), via) as HttpURLConnection)
+        conn.setRequestProperty("Host", name + port)
+        if (conn is javax.net.ssl.HttpsURLConnection) {
+            conn.sslSocketFactory = NamedTls(name, TrustedRoots.socketFactory)
+            conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, session ->
+                javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(name, session)
+            }
+        }
+        return conn
     }
 
     /** In-app DoH resolution chain. The endpoint list lives in
@@ -900,12 +1055,16 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
      * go past, with a short wait. Null on any failure: the next poll asks again.
      */
     internal fun fetchGeneration(): com.vpn4tv.app.bg.GenerationWatch.Answer? {
-        for (endpoint in listOf("https://api.vpn4tv.com/gen", "https://bell.a4e.ar/gen")) {
+        // The mirror that worked within the day, too, but no search for others: this question can wait for the
+        // next download of the key, which finds a way ([fetchSubscription]).
+        val door = Mirrors.lastDoor()?.let { it.base + "/gen" }
+        for (endpoint in listOfNotNull(door) + endpointsWithMirror("https://api.vpn4tv.com/gen")) {
             try {
-                val conn = openConnectionWithDnsFallback(endpoint, pastVpnNetwork())
-                conn.connectTimeout = GENERATION_TIMEOUT_MS
-                conn.readTimeout = GENERATION_TIMEOUT_MS
-                conn.setRequestProperty("User-Agent", "VPN4TV-Native/${BuildConfig.VERSION_NAME}")
+                val conn = open(endpoint, pastVpnNetwork(), chain = true) {
+                    it.connectTimeout = GENERATION_TIMEOUT_MS
+                    it.readTimeout = GENERATION_TIMEOUT_MS
+                    it.setRequestProperty("User-Agent", "VPN4TV-Native/${BuildConfig.VERSION_NAME}")
+                }
                 try {
                     if (conn.responseCode != 200) continue
                     val text = conn.inputStream.use { input ->

@@ -27,7 +27,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import com.vpn4tv.app.Application
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -168,7 +168,14 @@ object DefaultNetworkListener {
                 removeCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
             }
         }.build()
-    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * The callbacks' own thread. They tell the core of a change ([DefaultNetworkMonitor]): it waits for the network's
+     * interface to appear, up to a second, and the core reads every interface through Java before it answers. On the
+     * main thread, where they ran until 5.8.9, that was «not responding» on TVs whose Wi-Fi came and went (crash
+     * groups b7a0cd3f30, 4a45d6f5ea, 113081806b, f9dcc0aecd). Android 7 has always called them on a thread of its own.
+     */
+    private val handler by lazy { Handler(HandlerThread("network-callbacks").apply { start() }.looper) }
 
     /**
      * Unfortunately registerDefaultNetworkCallback is going to return VPN interface since Android P DP1:
@@ -198,13 +205,13 @@ object DefaultNetworkListener {
                 in 28..Int.MAX_VALUE ->
                     @TargetApi(28)
                     { // we want REQUEST here instead of LISTEN
-                        Application.connectivity.requestNetwork(request, Callback, mainHandler)
+                        Application.connectivity.requestNetwork(request, Callback, handler)
                     }
 
                 in 26 until 28 ->
                     @TargetApi(26)
                     {
-                        Application.connectivity.registerDefaultNetworkCallback(Callback, mainHandler)
+                        Application.connectivity.registerDefaultNetworkCallback(Callback, handler)
                     }
 
                 in 24 until 26 ->

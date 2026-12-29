@@ -157,7 +157,55 @@ object ProxyParser {
         return usable
     }
 
-    fun parse(line: String): ProxyConfig? = parse0(line)?.takeIf { knownFingerprint(it) && usableReality(it) }
+    fun parse(line: String): ProxyConfig? = parse0(line)?.let(::plainNames)?.takeIf { knownFingerprint(it) && usableReality(it) }
+
+    /**
+     * A server's name as DNS and TLS take it: a national one in its xn-- form, and without the characters nobody
+     * sees. One seller hides a mark of the customer's in the address, 66 zero-width characters behind «.ru», and the
+     * lookup of such a name finds nothing (report L6MX28, 2026-12-29); v2rayNG drops them the same way (IDN.toASCII
+     * before it connects), so the key works there. A plain name, as nearly all are, comes back as it is.
+     */
+    internal fun asciiHost(name: String): String {
+        if (name.all { it.code in 0x21..0x7e }) return name
+        val seen = name.filter { Character.getType(it) != Character.FORMAT.toInt() }.trim()
+        return try {
+            java.net.IDN.toASCII(seen, java.net.IDN.ALLOW_UNASSIGNED)
+        } catch (_: IllegalArgumentException) {
+            seen
+        }
+    }
+
+    /** Where a server's settings, the core's and Xray's, hold a name: the address, the name in TLS, the Host header. */
+    private val NAME_FIELDS = setOf("server", "address", "server_name", "serverName", "host", "Host")
+
+    /** [asciiHost] for every name in [proxy]; what its owner called it stays. A ready config of the core is not ours to change. */
+    internal fun plainNames(proxy: ProxyConfig): ProxyConfig {
+        if (proxy.type == "singbox") return proxy
+        fun plain(value: Any?): Any? = when (value) {
+            is String -> asciiHost(value)
+            is org.json.JSONArray -> org.json.JSONArray((0 until value.length()).map { plain(value.get(it)) })
+            else -> value
+        }
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> for (key in node.keys().asSequence().toList()) {
+                    val value = node.get(key)
+                    if (key in NAME_FIELDS && (value is String || value is org.json.JSONArray)) node.put(key, plain(value)) else walk(value)
+                }
+                is org.json.JSONArray -> for (i in 0 until node.length()) walk(node.get(i))
+            }
+        }
+        walk(proxy.outbound)
+        walk(proxy.xrayOutbound)
+        val server = asciiHost(proxy.server)
+        if (server == proxy.server) return proxy
+        // The bridges for Outline and AmneziaWG get their settings as text, the name among it.
+        return proxy.copy(
+            server = server,
+            outlineUrl = proxy.outlineUrl?.replace(proxy.server, server),
+            awgIni = proxy.awgIni?.replace(proxy.server, server),
+        )
+    }
 
     private fun parse0(line: String): ProxyConfig? {
         val trimmed = line.trim()
@@ -331,7 +379,7 @@ object ProxyParser {
     fun parseSubscription(content: String): List<ProxyConfig> {
         // Not the servers of another provider's key parsed before this one in the same process.
         lastDns = SubscriptionDns()
-        return parseSubscription0(content).filter { knownFingerprint(it) && usableReality(it) }
+        return parseSubscription0(content).map(::plainNames).filter { knownFingerprint(it) && usableReality(it) }
     }
 
     private fun parseSubscription0(content: String): List<ProxyConfig> {

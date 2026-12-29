@@ -233,6 +233,7 @@
     <string name="action_vpn_settings">Android VPN settings</string>
     <string name="error_start_failed">Couldn’t start the VPN. Restart the app; if that doesn’t help, contact support.</string>
     <string name="error_restarting">The VPN didn’t start, so the app is restarting. Then connect again.</string>
+    <string name="error_connecting_again">The VPN didn’t start in time. The app restarts and connects again by itself.</string>
     <string name="error_system_refused">Android didn’t let the VPN start in the background. Open VPN4TV and connect again.</string>
     <string name="error_no_vpn_permission">VPN4TV has lost the VPN permission, probably to another VPN app. Connect again and allow the request.</string>
     <string name="error_empty_key">The key wasn’t found or has no servers. Refresh it or add it again.</string>
@@ -318,7 +319,8 @@
         <item quantity="one">%d day free first</item>
         <item quantity="other">%d days free first</item>
     </plurals>
-    <string name="play_renews">The subscription renews by itself until you cancel it in Google Play. A free trial is given once per Google account.</string>
+    <string name="play_renews">The subscription renews by itself until you cancel it in Google Play.</string>
+    <string name="play_renews_trial">The subscription renews by itself until you cancel it in Google Play. A free trial is given once per Google account.</string>
     <string name="play_unavailable">Buying in Google Play is not available right now: %1$s</string>
     <string name="play_pending">The payment is still being processed. The key will appear when Google confirms it.</string>
     <string name="play_setup_telegram">Set up conveniently via Telegram</string>

@@ -4,9 +4,14 @@ import android.content.Context
 import android.util.Log
 import com.vpn4tv.app.Application
 import com.vpn4tv.app.converter.HwidService
+import com.vpn4tv.app.converter.Mirrors
+import com.vpn4tv.app.converter.SubscriptionUpdater
 import com.vpn4tv.app.database.ProfileManager
 import com.vpn4tv.app.database.Settings
 import com.vpn4tv.app.lan.ProfileImporter
+import com.vpn4tv.app.ui.MainActivity
+import com.vpn4tv.app.utils.LogPrivacy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +22,7 @@ import org.json.JSONObject
 
 /**
  * The head's side of a Play purchase (contract agreed with the head, 2026-12-03): POST /play/purchase on
- * api.vpn4tv.com, then on the bell.a4e.ar mirror, body {packageName, productId, purchaseToken, obfuscatedAccountId}.
+ * api.vpn4tv.com, then on the bell.a4e.ar mirror and those of the signed list (Mirrors), body {packageName, productId, purchaseToken, obfuscatedAccountId}.
  *   200 {key, expiresAt, state: active | grace | canceled, orderId} — the key's link, a usual /configs/… one;
  *   202 {state: pending} — the payment is still being processed;
  *   410 {reason: expired | revoked | on_hold | paused, expiresAt} — no right to the key now;
@@ -44,23 +49,28 @@ object PlayKeys {
             .put("obfuscatedAccountId", PlayBilling.accountId())
             .toString().toByteArray()
         var last = "no answer"
-        for (url in HwidService.endpointsWithMirror(URL)) {
+        // Reached and told to come later: the way is open, more doors would say the same.
+        var reached = false
+        for (url in HwidService.waysTo(URL, more = { !reached })) {
             try {
-                val conn = HwidService.openConnectionWithDnsFallbackPublic(url)
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.connectTimeout = 20_000
-                conn.readTimeout = 30_000
-                conn.setRequestProperty("Content-Type", "application/json")
+                val conn = HwidService.connected(url, pastVpn = false) {
+                    it.requestMethod = "POST"
+                    it.doOutput = true
+                    it.connectTimeout = 20_000
+                    it.readTimeout = 30_000
+                    it.setRequestProperty("Content-Type", "application/json")
+                }
                 conn.outputStream.use { it.write(body) }
                 val code = conn.responseCode
                 val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 conn.disconnect()
                 val outcome = outcomeOf(code, text)
-                if (outcome is Outcome.RetryLater && url != HwidService.endpointsWithMirror(URL).last()) {
+                if (outcome is Outcome.RetryLater) {
+                    reached = true
                     last = outcome.why
                     continue
                 }
+                Mirrors.worked(url)
                 if (outcome is Outcome.Key) remember(token, productId, outcome)
                 return@withContext outcome
             } catch (e: Exception) {
@@ -94,6 +104,21 @@ object PlayKeys {
         val existing = ProfileManager.list().firstOrNull { it.typed.remoteURL == key.url }
         if (existing != null) return@withContext Result.success(existing.name)
         ProfileImporter.importFromText(context, key.url)
+    }
+
+    /** The key with this link read anew from the server, into a running VPN too: after a late payment its term is new. */
+    suspend fun refresh(context: Context, url: String): Unit = withContext(Dispatchers.IO) {
+        val profile = ProfileManager.list().firstOrNull { it.typed.remoteURL == url } ?: return@withContext
+        try {
+            val outcome = SubscriptionUpdater.update(context, profile)
+            // Home shows the term: it reads the key again.
+            MainActivity.profileRefreshed.postValue((MainActivity.profileRefreshed.value ?: 0) + 1)
+            SubscriptionUpdater.applyToRunningService(profile, outcome)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "the paid key was not refreshed: ${LogPrivacy.error(e)}")
+        }
     }
 
     /** Whether the app already has the key with this link. */

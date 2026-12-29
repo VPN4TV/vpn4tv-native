@@ -8,7 +8,10 @@ import java.net.NetworkInterface
 
 object DefaultNetworkMonitor {
 
+    /** Written by the network callbacks' thread ([DefaultNetworkListener]), read by everybody. */
+    @Volatile
     var defaultNetwork: Network? = null
+    @Volatile
     private var listener: InterfaceUpdateListener? = null
 
     /**

@@ -154,6 +154,7 @@ fun HomeScreen(
     }
     DisposableEffect(Unit) { onDispose { commandClient.disconnect() } }
     RatingOnOpen(working = status == Status.Started && sessionDownlink >= RATING_SESSION_BYTES)
+    PaymentMessageOnOpen()
 
     var activeProfile by remember { mutableStateOf<Profile?>(null) }
     var isUpdating by remember { mutableStateOf(false) }

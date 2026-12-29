@@ -236,6 +236,7 @@
     <string name="action_vpn_settings">Android VPN 设置</string>
     <string name="error_start_failed">无法启动 VPN。请重启应用；如果仍不行，请联系客服。</string>
     <string name="error_restarting">VPN 未能启动，应用正在重启。之后请重新连接。</string>
+    <string name="error_connecting_again">VPN 未能及时启动。应用将重启并自动重新连接。</string>
     <string name="error_system_refused">Android 不允许 VPN 在后台启动。请打开 VPN4TV 并重新连接。</string>
     <string name="error_no_vpn_permission">VPN4TV 失去了 VPN 权限，可能被其他 VPN 应用占用。请重新连接并允许请求。</string>
     <string name="error_empty_key">未找到密钥或其中没有服务器。请更新密钥或重新添加。</string>
@@ -301,7 +302,8 @@
     <plurals name="play_trial_then">
         <item quantity="other">前 %d 天免费</item>
     </plurals>
-    <string name="play_renews">订阅会自动续订，直到你在 Google Play 中取消。免费试用每个 Google 账号仅一次。</string>
+    <string name="play_renews">订阅会自动续订，直到你在 Google Play 中取消。</string>
+    <string name="play_renews_trial">订阅会自动续订，直到你在 Google Play 中取消。免费试用每个 Google 账号仅一次。</string>
     <string name="play_unavailable">目前无法在 Google Play 购买：%1$s</string>
     <string name="play_pending">付款仍在处理中。Google 确认后密钥会自动出现。</string>
     <string name="play_setup_telegram">通过 Telegram 轻松设置</string>

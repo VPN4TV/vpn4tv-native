@@ -250,10 +250,11 @@ fun AddKeyContent(
     // Google Play country (5.8.0): outside Russia and India the key is bought in Play, and the bot opens with
     // the mark gp_ in front of the device's id (the bot then offers to set up, purchase only behind «Не хочу
     // разбираться», owner 2026-12-03). Where Play sells nothing (Iran) the mark is nb_ and the bot sells as in
-    // Russia (5.8.3). The country kept from the last time is used until Play answers again.
+    // Russia (5.8.3). The country kept from the last time is used until Play answers again. The app's version and
+    // Android's follow the id.
     val playCountry by produceState(PlayBilling.knownCountry()) { value = PlayBilling.country() }
     val inPlay = PlayBilling.buysInPlay(playCountry)
-    val botStart = PlayBilling.botStart(playCountry, uuid)
+    val botStart = remember(playCountry, uuid) { PlayBilling.botStart(playCountry, uuid) }
 
     // The Telegram name the bot sent is kept as well; the rest starts afresh
     // (an import cut off by the recreation is redone from the server's copy).
@@ -287,7 +288,9 @@ fun AddKeyContent(
     // user sees "Попытка N/10 (через резервный сервер)" instead of a frozen UI.
     var retryInfo by remember { mutableStateOf<com.vpn4tv.app.converter.HwidService.RetryProgress?>(null) }
     val poller = remember {
-        com.vpn4tv.app.converter.PairingPoller(ask = com.vpn4tv.app.converter.PairingPoller.Companion::request, addresses = ::pollAddresses)
+        com.vpn4tv.app.converter.PairingPoller(
+            ask = com.vpn4tv.app.converter.PairingPoller.Companion::request, addresses = ::pollAddresses, doors = PollDoors,
+        )
     }
     val link by poller.link.collectAsState()
     // The ids count as seen for as long as they are on the screen.
@@ -396,7 +399,10 @@ fun AddKeyContent(
     // TV SoCs (Xiaomi MiTV ANR, vc50307). Generate off-thread, in the screen's
     // own pixels (see QrImage).
     // TV beside the Play terms (5.8.0): a smaller QR, so both columns fit a 540 dp high screen.
-    val qrSize = if (Device.isTv) (if (inPlay) 160.dp else 200.dp) else 180.dp
+    // 170 and 204, where it was 160 and 200: with the app's version in the link the code is 37 modules wide and no
+    // longer 33, and at these sizes a module is as many pixels as before, on a 720p TV (5 and 6) as on a 1080p one
+    // (7 and 9), so a phone reads the code from as far.
+    val qrSize = if (Device.isTv) (if (inPlay) 170.dp else 204.dp) else 180.dp
     val qrPixels = with(LocalDensity.current) { qrSize.roundToPx() }
     val qrBitmap by produceState<Bitmap?>(initialValue = null, botStart, qrPixels) {
         value = withContext(Dispatchers.Default) {
@@ -521,7 +527,8 @@ fun AddKeyContent(
                 if (stacked) {
                     Column(block, horizontalAlignment = Alignment.CenterHorizontally) {
                         qrBitmap?.let { bmp -> QrImage(bmp, qrSize, stringResource(R.string.qr_bot_link)) }
-                        Spacer(Modifier.height(16.dp))
+                        // Little: the code brings a white margin of its own, and the screen is full to the last line.
+                        Spacer(Modifier.height(6.dp))
                         texts()
                     }
                 } else {
@@ -674,6 +681,28 @@ private fun CodeCard(code: String, size: androidx.compose.ui.unit.TextUnit, modi
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                 .semantics { contentDescription = spokenCode(code) },
         )
+    }
+}
+
+/** The mirrors of the signed list for an id. Off the main thread: the list is read from storage, or fetched. */
+private object PollDoors : com.vpn4tv.app.converter.PairingPoller.Doors {
+    private fun path(id: String) = pollAddresses(id).first().removePrefix("https://api.vpn4tv.com")
+
+    override suspend fun known(id: String): List<String> = withContext(Dispatchers.IO) {
+        listOfNotNull(com.vpn4tv.app.converter.Mirrors.lastDoor()?.let { it.base + path(id) })
+    }
+
+    // Not a child of the question: fetching the list does not end when it is cancelled, and the question's answer
+    // must not wait for that.
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+    override suspend fun others(id: String): List<String> = kotlinx.coroutines.GlobalScope.async(Dispatchers.IO) {
+        com.vpn4tv.app.converter.HwidService.refreshMirrors()
+        com.vpn4tv.app.converter.Mirrors.addresses(path(id))
+    }.await()
+
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+    override fun answered(url: String) {
+        kotlinx.coroutines.GlobalScope.launch(Dispatchers.IO) { com.vpn4tv.app.converter.Mirrors.worked(url) }
     }
 }
 
