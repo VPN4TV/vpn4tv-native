@@ -125,6 +125,7 @@
     <string name="lan_import_no_network">沒有區域網路。請將電視連接到 Wi-Fi 或乙太網路後再試一次。</string>
     <string name="lan_import_added">已新增：%1$s</string>
     <string name="lan_import_done">已新增金鑰——請查看電視</string>
+    <string name="lan_import_own_address">這是頁面本身的位址，不是金鑰。請貼上您的金鑰或其連結。</string>
     <string name="add_lan_fallback_hint">無法連上 Telegram？用其他方式新增金鑰：</string>
     <string name="add_lan_fallback_button">透過區域網路新增</string>
     <string name="telegram_proxy_use">Telegram 打不開？使用我們的代理</string>

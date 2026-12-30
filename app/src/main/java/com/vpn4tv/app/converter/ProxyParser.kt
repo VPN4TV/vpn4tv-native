@@ -446,6 +446,12 @@ object ProxyParser {
         }
     }
 
+    /**
+     * The body of a subscription for putting other servers beside it: a list in base64 is opened first. With a link after
+     * it the whole text reads as links, and the list as one line that is none (2026-12-30).
+     */
+    fun plainList(body: String): String = tryBase64Decode(body) ?: body
+
     private fun tryBase64Decode(input: String): String? {
         val trimmed = input.trim()
         if (trimmed.contains("://")) return null // already URI format

@@ -406,10 +406,13 @@ class MainActivity : ComponentActivity() {
         // vpn4tv:// wraps whatever the user would otherwise paste. Unwrap before
         // deciding: a subscription URL inside must stay updatable, not become a
         // one-off snapshot.
-        val unwrapped = ProxyParser.decodeVpn4tvLink(data) ?: data
-        if (unwrapped.trim().matches(Regex("^https?://\\S+$"))) {
+        val wrapped = ProxyParser.decodeVpn4tvLink(data) ?: data
+        // A key page (VPN Generator's) stays an address too, or turns into its servers when it has no subscription.
+        val page = com.vpn4tv.app.converter.KeyPage.read(wrapped)
+        val unwrapped = if (page == null) wrapped else if (page.subscription != null) page.address else page.links.joinToString("\n")
+        if (page?.subscription != null || unwrapped.trim().matches(Regex("^https?://\\S+$"))) {
             try {
-                createProfile(Uri.parse(unwrapped.trim()).host ?: "VPN4TV", unwrapped.trim())
+                createProfile(page?.name ?: Uri.parse(unwrapped.trim()).host ?: "VPN4TV", unwrapped.trim())
                 profileImported.postValue((profileImported.value ?: 0) + 1)
                 AppMessages.post(AppMessage.KeyAdded)
             } catch (e: Exception) {

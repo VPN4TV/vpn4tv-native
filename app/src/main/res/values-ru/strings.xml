@@ -166,6 +166,7 @@
     <string name="lan_import_no_network">Нет локальной сети. Подключите телевизор к Wi-Fi или Ethernet и попробуйте снова.</string>
     <string name="lan_import_added">Добавлен: %1$s</string>
     <string name="lan_import_done">Ключ добавлен — проверьте телевизор</string>
+    <string name="lan_import_own_address">Это адрес самой страницы, а не ключ. Вставьте ключ или ссылку на него.</string>
     <string name="add_lan_fallback_hint">Telegram недоступен? Добавьте ключ другим способом:</string>
     <string name="add_lan_fallback_button">Добавить по локальной сети</string>
     <string name="telegram_proxy_use">Не открывается Telegram? Используйте наш прокси</string>

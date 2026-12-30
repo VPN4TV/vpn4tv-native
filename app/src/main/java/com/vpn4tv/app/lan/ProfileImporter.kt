@@ -2,8 +2,10 @@ package com.vpn4tv.app.lan
 
 import android.content.Context
 import android.util.Log
+import com.vpn4tv.app.R
 import com.vpn4tv.app.converter.ConfigGenerator
 import com.vpn4tv.app.converter.HwidService
+import com.vpn4tv.app.converter.KeyPage
 import com.vpn4tv.app.converter.ProxyParser
 import com.vpn4tv.app.database.Profile
 import com.vpn4tv.app.database.ProfileManager
@@ -43,10 +45,17 @@ object ProfileImporter {
             val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 .flatMap { (ProxyParser.decodeVpn4tvLink(it) ?: it).lines() }
                 .map { it.trim() }.filter { it.isNotEmpty() }
+                // A key page (VPN Generator's): its link is the key's address, or its servers if it has no more.
+                .flatMap { KeyPage.unfold(it) }
+            // The address the TV shows for the phone, pasted back into the page it opens: 7 of 289 support reports by 2026-12-30,
+            // answered with the system's «Cleartext HTTP traffic to … not permitted».
+            if (lines.any { LanImportServer.isPageAddress(it) }) {
+                return Result.failure(Exception(context.getString(R.string.lan_import_own_address)))
+            }
             for (line in lines) {
-                if (line.startsWith("http://") || line.startsWith("https://")) {
-                    val sub = HwidService.fetchSubscription(context, line)
-                    allContent.appendLine(sub.body)
+                if (HwidService.isAddress(line)) {
+                    val sub = HwidService.fetchSubscription(context, line, adding = true)
+                    allContent.appendLine(ProxyParser.plainList(sub.body))
                     if (remoteUrl.isEmpty()) {
                         remoteUrl = line
                         headerTitle = sub.title

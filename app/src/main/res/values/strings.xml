@@ -118,6 +118,7 @@
     <string name="lan_import_no_network">No local network. Connect the TV to Wi-Fi or Ethernet and try again.</string>
     <string name="lan_import_added">Added: %1$s</string>
     <string name="lan_import_done">Key added — check your TV</string>
+    <string name="lan_import_own_address">This is the address of the page itself, not a key. Paste your key or a link to it.</string>
     <string name="add_lan_fallback_hint">Telegram not reachable? Add your key another way:</string>
     <string name="add_lan_fallback_button">Add over local network</string>
     <string name="telegram_proxy_use">Telegram won\'t open? Use our proxy</string>

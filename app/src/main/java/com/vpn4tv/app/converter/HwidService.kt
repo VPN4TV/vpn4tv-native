@@ -135,6 +135,49 @@ object HwidService {
         pastVpnFirst: Boolean = false,
         /** The mirror before the main address: it has just answered where the main one has not (PairingPoller). */
         mirrorFirst: Boolean = false,
+        /** The key has no servers yet: of a key page the servers in its link will do ([throughPage]). */
+        adding: Boolean = false,
+    ): SubscriptionResponse {
+        val page = KeyPage.read(url) ?: return fetchLink(context, url, onProgress, pastVpnFirst, mirrorFirst)
+        return throughPage(page, adding) { fetchLink(context, it, onProgress, pastVpnFirst, mirrorFirst) }
+    }
+
+    /** What is fetched rather than read: a link to a subscription, a key page ([KeyPage]) in any of its forms included. */
+    fun isAddress(line: String): Boolean =
+        line.startsWith("http://") || line.startsWith("https://") || KeyPage.read(line) != null
+
+    /**
+     * The subscription of a key page with the page's own servers after its servers, both every time: the main server is
+     * only in the page. While the key is being added the page's servers do without a subscription that gives nothing, a
+     * later refresh brings the rest. At a refresh they do not: the servers of the subscription would go out of the key.
+     */
+    internal fun throughPage(
+        page: KeyPage, adding: Boolean, download: (String) -> SubscriptionResponse,
+    ): SubscriptionResponse {
+        val alone = SubscriptionResponse(
+            body = page.links.joinToString("\n"), title = page.name.takeIf { adding }, updateIntervalHours = null,
+            webPageUrl = null, supportUrl = null, userInfo = null,
+        )
+        val link = page.subscription ?: return alone
+        val aloneWillDo = adding && page.links.isNotEmpty()
+        val answer = try {
+            download(link)
+        } catch (e: java.io.IOException) {
+            if (!aloneWillDo) throw e
+            com.vpn4tv.app.utils.SupportNotes.add("key page: its subscription did not answer, the servers of the page alone")
+            return alone
+        }
+        val own = ProxyParser.parseSubscription(answer.body).size
+        if (own == 0) return if (aloneWillDo) alone else answer
+        val both = (listOf(ProxyParser.plainList(answer.body).trimEnd()) + page.links).joinToString("\n")
+        // A subscription may be a whole config instead of a list: with links after it one of the two is lost. It stays as it is.
+        val whole = !answer.body.trimStart().startsWith("{") &&
+            ProxyParser.parseSubscription(both).size == own + ProxyParser.parseSubscription(alone.body).size
+        return answer.copy(body = if (whole) both else answer.body, title = answer.title ?: page.name.takeIf { adding })
+    }
+
+    private fun fetchLink(
+        context: Context, url: String, onProgress: ((RetryProgress) -> Unit)?, pastVpnFirst: Boolean, mirrorFirst: Boolean,
     ): SubscriptionResponse {
         val path = pathAtOurs(url)
         val door = if (path != null) Mirrors.lastDoor() else null

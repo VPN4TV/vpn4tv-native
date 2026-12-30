@@ -116,6 +116,7 @@
     <string name="lan_import_no_network">لا توجد شبكة محلية. صِل التلفزيون بشبكة Wi-Fi أو Ethernet وحاول مجددًا.</string>
     <string name="lan_import_added">تمت الإضافة: %1$s</string>
     <string name="lan_import_done">تمت إضافة المفتاح — تحقّق من التلفزيون</string>
+    <string name="lan_import_own_address">هذا عنوان الصفحة نفسها وليس مفتاحًا. الصق مفتاحك أو رابطًا إليه.</string>
     <string name="add_lan_fallback_hint">تعذّر الوصول إلى تيليجرام؟ أضف مفتاحك بطريقة أخرى:</string>
     <string name="add_lan_fallback_button">إضافة عبر الشبكة المحلية</string>
     <string name="telegram_proxy_use">تيليجرام لا يفتح؟ استخدم البروكسي الخاص بنا</string>

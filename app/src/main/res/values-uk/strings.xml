@@ -116,6 +116,7 @@
     <string name="lan_import_no_network">Немає локальної мережі. Підключіть телевізор до Wi-Fi або Ethernet і спробуйте ще раз.</string>
     <string name="lan_import_added">Додано: %1$s</string>
     <string name="lan_import_done">Ключ додано — перевірте телевізор</string>
+    <string name="lan_import_own_address">Це адреса самої сторінки, а не ключ. Вставте ключ або посилання на нього.</string>
     <string name="add_lan_fallback_hint">Telegram недоступний? Додайте ключ іншим способом:</string>
     <string name="add_lan_fallback_button">Додати через локальну мережу</string>
     <string name="telegram_proxy_use">Telegram не відкривається? Скористайтеся нашим проксі</string>

@@ -335,6 +335,7 @@ object SupportReport {
             val source = when {
                 bought != null -> "play" + (bought.orderId?.let { " (order $it)" } ?: "")
                 OUR_KEY.containsMatchIn(url) -> "bot"
+                com.vpn4tv.app.converter.KeyPage.read(url) != null -> "own (key page)"
                 else -> "own"
             }
             val tags = runCatching { tagsOf(JSONObject(File(p.typed.path).readText())) }.getOrDefault(emptyList())

@@ -112,6 +112,7 @@ object SubscriptionUpdater {
     ): Outcome {
         val sub = HwidService.fetchSubscription(
             context, profile.typed.remoteURL, pastVpnFirst = pastVpnFirst, mirrorFirst = mirrorFirst,
+            adding = File(profile.typed.path).length() == 0L,
         )
         val stored = store(sub.body, profile.typed.path) { runs(profile) }
         if (stored.reordered) {

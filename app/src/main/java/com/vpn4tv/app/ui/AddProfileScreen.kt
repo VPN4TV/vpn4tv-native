@@ -842,13 +842,13 @@ private suspend fun processConfigs(
         var headerTitle: String? = null
         var headerUpdateHours: Int? = null
 
-        for (config in configs) {
-            val trimmed = config.trim()
-            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        for (trimmed in configs.flatMap { com.vpn4tv.app.converter.KeyPage.unfold(it.trim()) }) {
+            if (com.vpn4tv.app.converter.HwidService.isAddress(trimmed)) {
                 val sub = com.vpn4tv.app.converter.HwidService.fetchSubscription(
-                    context, trimmed, onProgress, mirrorFirst = com.vpn4tv.app.converter.PairingPoller.byMirror,
+                    context, trimmed, onProgress, mirrorFirst = com.vpn4tv.app.converter.PairingPoller.byMirror, adding = true,
                 )
-                allContent.appendLine(sub.body)
+                // In base64 it would be lost beside the server links the bot may send with it.
+                allContent.appendLine(ProxyParser.plainList(sub.body))
                 if (remoteUrl.isEmpty()) {
                     remoteUrl = trimmed
                     headerTitle = sub.title

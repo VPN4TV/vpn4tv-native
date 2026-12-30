@@ -318,6 +318,17 @@ class LanImportServer(
         // brute-forcing within the window is impractical.
         private const val TOKEN_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 
+        private val PAGE = Regex("http://(\\d{1,3}\\.){3}\\d{1,3}:\\d{4,5}/[$TOKEN_ALPHABET]{4}/?")
+
+        /**
+         * The address of the page itself ([importUrl], this app's or another's), or of anything else at this device: put where
+         * the key belongs it is no key.
+         */
+        fun isPageAddress(line: String): Boolean {
+            if (!line.startsWith("http://")) return false
+            return PAGE.matches(line) || line.removePrefix("http://").takeWhile { it != ':' && it != '/' } == lanIpv4()
+        }
+
         private fun randomToken(): String =
             (0 until 4).map { TOKEN_ALPHABET[secureRandom.nextInt(TOKEN_ALPHABET.length)] }.joinToString("")
 

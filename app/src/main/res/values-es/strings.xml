@@ -94,6 +94,7 @@
     <string name="lan_import_no_network">No hay red local. Conecta el televisor a Wi-Fi o Ethernet y vuelve a intentarlo.</string>
     <string name="lan_import_added">Agregada: %1$s</string>
     <string name="lan_import_done">Clave agregada; revisa el televisor</string>
+    <string name="lan_import_own_address">Esta es la dirección de la propia página, no una clave. Pega tu clave o un enlace a ella.</string>
     <string name="add_lan_fallback_hint">¿No puedes acceder a Telegram? Agrega tu clave de otra forma:</string>
     <string name="add_lan_fallback_button">Agregar por la red local</string>
     <string name="telegram_proxy_use">¿Telegram no se abre? Usa nuestro proxy</string>

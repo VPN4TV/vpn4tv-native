@@ -364,7 +364,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 Log.i(TAG, "Config empty, fetching subscription inline: ${com.vpn4tv.app.utils.LogPrivacy.link(remoteUrl)}")
                 try {
                     val sub = com.vpn4tv.app.converter.HwidService.fetchSubscription(
-                        service.applicationContext, remoteUrl,
+                        service.applicationContext, remoteUrl, adding = true,
                     )
                     val proxies = com.vpn4tv.app.converter.ProxyParser.parseSubscription(sub.body)
                     if (proxies.isEmpty()) {

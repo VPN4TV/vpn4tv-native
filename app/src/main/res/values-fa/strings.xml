@@ -125,6 +125,7 @@
     <string name="lan_import_no_network">شبکهٔ محلی وجود ندارد. تلویزیون را به Wi-Fi یا اترنت وصل کنید و دوباره تلاش کنید.</string>
     <string name="lan_import_added">اضافه شد: %1$s</string>
     <string name="lan_import_done">کلید اضافه شد — تلویزیون را بررسی کنید</string>
+    <string name="lan_import_own_address">این نشانی خود صفحه است، نه کلید. کلید یا پیوند آن را بچسبانید.</string>
     <string name="add_lan_fallback_hint">تلگرام در دسترس نیست؟ کلید را به روش دیگری اضافه کنید:</string>
     <string name="add_lan_fallback_button">افزودن از طریق شبکهٔ محلی</string>
     <string name="telegram_proxy_use">تلگرام باز نمی‌شود؟ از پراکسی ما استفاده کنید</string>

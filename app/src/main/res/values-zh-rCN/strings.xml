@@ -125,6 +125,7 @@
     <string name="lan_import_no_network">没有局域网。请将电视连接到 Wi-Fi 或以太网后重试。</string>
     <string name="lan_import_added">已添加：%1$s</string>
     <string name="lan_import_done">已添加密钥——请查看电视</string>
+    <string name="lan_import_own_address">这是页面本身的地址，不是密钥。请粘贴您的密钥或其链接。</string>
     <string name="add_lan_fallback_hint">无法访问 Telegram？用其他方式添加密钥：</string>
     <string name="add_lan_fallback_button">通过局域网添加</string>
     <string name="telegram_proxy_use">Telegram 打不开？使用我们的代理</string>
