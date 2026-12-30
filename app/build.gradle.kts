@@ -57,6 +57,14 @@ android {
         targetSdk = 36
         versionCode = 59100
         versionName = "5.9.1"
+        // When the code of this build was committed, seconds since 1970: a device whose clock says less has a wrong
+        // clock for certain (bg/DeviceTime). 0 where there is no git: the app then never says so.
+        buildConfigField(
+            "long", "SOURCE_TIME",
+            runCatching {
+                providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong()
+            }.getOrDefault(0L).toString() + "L",
+        )
         base.archivesName.set("VPN4TV-Native-${versionName}")
 
         // libbox.aar ships only armeabi-v7a + arm64-v8a; x86 variants would

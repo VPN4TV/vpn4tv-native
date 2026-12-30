@@ -80,18 +80,20 @@ object DnsProber {
      * Probe all candidates, pick first working DoH + first working UDP.
      * Blocks for up to [PROBE_TIMEOUT_MS] per candidate (but short-
      * circuits on first success). Call from an IO thread.
+     * [via]: the network to ask by, for a probe with the VPN on (what is
+     * looked for works past the tunnel); null, the process's own way.
      */
-    fun probe() {
+    fun probe(via: android.net.Network? = null) {
         val startMs = System.currentTimeMillis()
 
         // DoH probe: send a minimal query via HTTPS GET and check for 200
-        val choice = chooseDoh(DOH_CANDIDATES) { probeDoH(it) }
+        val choice = chooseDoh(DOH_CANDIDATES) { probeDoH(it, via) }
         val bestDoh = choice.winner
 
         // UDP probe: try to resolve a well-known domain via each server
         var bestUdp: String? = null
         for (server in UDP_CANDIDATES) {
-            if (probeUdp(server)) {
+            if (probeUdp(server, via)) {
                 bestUdp = server
                 break
             }
@@ -108,11 +110,12 @@ object DnsProber {
         Log.i(TAG, "probe done in ${elapsed}ms: doh=$doh (works=${bestDoh != null}) doh-ip=${choice.ip} udp=$udp (answered=${bestUdp != null})")
     }
 
-    private fun probeDoH(dohUrl: String): Boolean {
+    private fun probeDoH(dohUrl: String, via: android.net.Network?): Boolean {
         return try {
             // Minimal DoH GET query for google.com A record
             val queryUrl = "$dohUrl?name=google.com&type=A"
-            val conn = URL(queryUrl).openConnection() as HttpURLConnection
+            val url = URL(queryUrl)
+            val conn = (via?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
             conn.setRequestProperty("Accept", "application/dns-json")
             conn.connectTimeout = PROBE_TIMEOUT_MS
             conn.readTimeout = PROBE_TIMEOUT_MS
@@ -141,11 +144,12 @@ object DnsProber {
      * IP counted (the check could not fail), so the first candidate, 9.9.9.9, was the UDP fallback
      * even where it was unreachable.
      */
-    private fun probeUdp(server: String): Boolean {
+    private fun probeUdp(server: String, via: android.net.Network?): Boolean {
         return try {
             val query = dnsQuery(id = (System.nanoTime() and 0xffff).toInt(), name = "example.com")
             val reply = ByteArray(512)
             DatagramSocket().use { socket ->
+                via?.bindSocket(socket)
                 socket.soTimeout = UDP_TIMEOUT_MS
                 socket.send(DatagramPacket(query, query.size, InetAddress.getByName(server), 53))
                 val packet = DatagramPacket(reply, reply.size)

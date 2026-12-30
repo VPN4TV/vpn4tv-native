@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vpn4tv.app.R
 import com.vpn4tv.app.bg.BoxService
+import com.vpn4tv.app.bg.DeviceTime
 import com.vpn4tv.app.bg.ServiceError
 import com.vpn4tv.app.constant.Status
 import com.vpn4tv.app.converter.SubscriptionUserInfo
@@ -312,6 +313,7 @@ private fun TvHome(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BrokenInstallBanner()
+        WrongClockBanner()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 TvText("VPN4TV", style = type.headlineSmall, fontWeight = FontWeight.Bold, color = colors.onBackground)
@@ -459,6 +461,7 @@ private fun PhoneHome(
             ) {
                 Column(Modifier.fillMaxWidth()) {
                     BrokenInstallBanner()
+                    WrongClockBanner()
                     if (m.profile != null) SubscriptionLine(m, 14.sp)
                 }
                 Column(
@@ -936,6 +939,61 @@ private fun BrokenInstallBanner() {
                     fontSize = 14.sp, color = colors.onErrorContainer,
                     modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The device's clock says a day before this app was made (bg/DeviceTime): no certificate is good by it, so nothing
+ * opens, with the VPN or without it, and the servers have no delay. Without a word that reads as a broken VPN. Gone as
+ * soon as the clock is set.
+ */
+@Composable
+private fun WrongClockBanner() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var wrong by remember { mutableStateOf(DeviceTime.wrong()) }
+    DisposableEffect(context) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                wrong = DeviceTime.wrong()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context, receiver, android.content.IntentFilter(android.content.Intent.ACTION_TIME_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        // Set between the first look and the registration, or while the screen was away.
+        wrong = DeviceTime.wrong()
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    if (!wrong) return
+    val date = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date())
+    val text = stringResource(R.string.clock_wrong, date)
+    val colors = MaterialTheme.colorScheme
+    val spoken = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    if (Device.isTv) {
+        TvPanel(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            containerColor = colors.errorContainer, contentColor = colors.onErrorContainer,
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TvText(text, style = TvMaterialTheme.typography.labelSmall, modifier = spoken.weight(1f))
+                TvButton(onClick = { openDateSettings(context) }, modifier = Modifier.padding(start = 16.dp)) {
+                    TvText(stringResource(R.string.action_open_settings))
+                }
+            }
+        }
+        return
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.errorContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(text, fontSize = 14.sp, color = colors.onErrorContainer, modifier = spoken)
+            Button(onClick = { openDateSettings(context) }, modifier = Modifier.padding(top = 10.dp)) {
+                Text(stringResource(R.string.action_open_settings))
             }
         }
     }

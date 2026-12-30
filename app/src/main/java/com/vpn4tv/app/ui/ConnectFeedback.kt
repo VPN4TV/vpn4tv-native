@@ -233,6 +233,14 @@ fun openVpnSettings(context: Context) {
     )
 }
 
+/** The date and time in Android's settings. */
+fun openDateSettings(context: Context) {
+    startFirst(
+        context,
+        listOf(Intent(android.provider.Settings.ACTION_DATE_SETTINGS), Intent(android.provider.Settings.ACTION_SETTINGS)),
+    )
+}
+
 /** Some firmware lacks a settings page: the next, broader one opens instead. */
 private fun startFirst(context: Context, intents: List<Intent>) {
     for (intent in intents) {

@@ -216,6 +216,7 @@ object SupportReport {
         val now = System.currentTimeMillis()
         val status = BoxService.globalStatus.value ?: Status.Stopped
         line { "now: ${clock(now, TimeZone.getTimeZone("UTC"))} UTC, on the device ${clock(now, TimeZone.getDefault())} (${offset(now)})" }
+        line { com.vpn4tv.app.bg.DeviceTime.line(context) }
         line {
             val app = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 ", the app for ${span(SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime())}"

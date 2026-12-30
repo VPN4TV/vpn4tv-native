@@ -305,6 +305,7 @@
     <string name="about_telegram_on_phone">افتحها على هاتفك: امسح رمز QR أو ابحث عن القناة في تيليجرام</string>
     <string name="about_telegram_qr">رمز QR يحتوي على رابط قناة تيليجرام</string>
     <string name="install_broken_no_play">لم يُفتح Google Play. افتح Google Play على هذا التلفزيون، وابحث عن VPN4TV وأعد تثبيته.</string>
+    <string name="clock_wrong">التاريخ على هذا الجهاز غير صحيح: %1$s. لن تُفتح المواقع والتطبيقات حتى يُصحَّح. عادةً ما يُصحَّح تلقائيًا خلال دقائق قليلة، وإلا فتحقق من التاريخ في الإعدادات.</string>
     <string name="a11y_connect_vpn">الاتصال بـ VPN</string>
     <string name="a11y_disconnect_vpn">قطع اتصال VPN</string>
     <string name="a11y_choose_server">اختيار خادم</string>

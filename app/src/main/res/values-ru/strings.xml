@@ -312,6 +312,7 @@
     <string name="about_telegram_on_phone">Откройте на телефоне: отсканируйте QR-код или найдите канал в Telegram</string>
     <string name="about_telegram_qr">QR-код со ссылкой на Telegram-канал</string>
     <string name="install_broken_no_play">Google Play не открылся. Откройте Google Play на этом телевизоре, найдите VPN4TV и переустановите его.</string>
+    <string name="clock_wrong">На устройстве неверная дата: %1$s. Пока она не исправится, сайты и приложения не откроются. Обычно это происходит само за пару минут; если нет, проверьте дату в настройках.</string>
     <string name="a11y_connect_vpn">подключить VPN</string>
     <string name="a11y_disconnect_vpn">отключить VPN</string>
     <string name="a11y_choose_server">выбрать сервер</string>

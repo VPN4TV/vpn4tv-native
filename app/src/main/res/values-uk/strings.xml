@@ -301,6 +301,7 @@
     <string name="about_telegram_on_phone">Відкрийте на телефоні: відскануйте QR-код або знайдіть канал у Telegram</string>
     <string name="about_telegram_qr">QR-код із посиланням на Telegram-канал</string>
     <string name="install_broken_no_play">Google Play не відкрився. Відкрийте Google Play на цьому телевізорі, знайдіть VPN4TV і перевстановіть його.</string>
+    <string name="clock_wrong">На пристрої неправильна дата: %1$s. Доки її не виправлено, сайти й застосунки не відкриються. Зазвичай вона виправляється сама за кілька хвилин; якщо ні, перевірте дату в налаштуваннях.</string>
     <string name="a11y_connect_vpn">підключити VPN</string>
     <string name="a11y_disconnect_vpn">відключити VPN</string>
     <string name="a11y_choose_server">вибрати сервер</string>

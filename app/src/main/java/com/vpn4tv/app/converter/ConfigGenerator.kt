@@ -104,9 +104,10 @@ object ConfigGenerator {
     internal fun udpRejectRule(): JSONObject = JSONObject().put("network", "udp").put("action", "reject")
 
     /**
-     * Where UDP is refused ([udpRejectRule]), the device's own clock sync
-     * (NTP, UDP 123) goes direct, just ahead of the refusal: a TV box whose
+     * The device's own clock sync (NTP, UDP 123) goes direct: a TV box whose
      * clock is off fails every TLS handshake. Nothing in it is the user's.
+     * Written here just ahead of the refusal of UDP ([udpRejectRule]); every
+     * other profile gets it at the start (bg/DeviceTime).
      */
     internal fun ntpDirectRule(): JSONObject = JSONObject()
         .put("network", "udp").put("port", 123).put("action", "route").put("outbound", "direct")

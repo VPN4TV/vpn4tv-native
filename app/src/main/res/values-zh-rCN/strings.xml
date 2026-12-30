@@ -287,6 +287,7 @@
     <string name="qr_bot_link">包含机器人链接的二维码</string>
     <string name="qr_import_page">包含导入页面链接的二维码</string>
     <string name="install_broken_no_play">Google Play 未打开。请在此电视上打开 Google Play，找到 VPN4TV 并重新安装。</string>
+    <string name="clock_wrong">此设备的日期不正确：%1$s。在更正之前，网站和应用无法打开。通常几分钟内会自动更正；如果没有，请在设置中检查日期。</string>
     <string name="a11y_connect_vpn">连接 VPN</string>
     <string name="a11y_disconnect_vpn">断开 VPN</string>
     <string name="a11y_choose_server">选择服务器</string>

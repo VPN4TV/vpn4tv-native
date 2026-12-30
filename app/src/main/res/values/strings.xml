@@ -302,6 +302,7 @@
     <string name="about_telegram_on_phone">Open it on your phone: scan the QR code or find the channel in Telegram</string>
     <string name="about_telegram_qr">QR code with the link to the Telegram channel</string>
     <string name="install_broken_no_play">Google Play did not open. Open Google Play on this TV, find VPN4TV and reinstall it.</string>
+    <string name="clock_wrong">The date on this device is wrong: %1$s. Sites and apps will not open until it is corrected. This usually happens by itself within a couple of minutes; if not, check the date in the settings.</string>
     <string name="a11y_connect_vpn">connect the VPN</string>
     <string name="a11y_disconnect_vpn">disconnect the VPN</string>
     <string name="a11y_choose_server">choose a server</string>

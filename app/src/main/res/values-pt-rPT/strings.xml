@@ -113,4 +113,5 @@
     <string name="play_manage">Gerir a subscrição no Google Play</string>
     <string name="play_change_plan_hint">Já existe uma subscrição. O plano escolhido substitui-a; o tempo restante é creditado.</string>
     <string name="play_already_owned">Este plano já está na Conta Google.</string>
+    <string name="clock_wrong">A data deste dispositivo está errada: %1$s. Os sites e as aplicações não vão abrir até ser corrigida. Normalmente corrige-se sozinha em poucos minutos; se não, verifique a data nas definições.</string>
 </resources>

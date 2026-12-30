@@ -256,6 +256,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                         stopService()
                     }
 
+                    Intent.ACTION_TIME_CHANGED -> clockSet()
+
                     PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             serviceUpdateIdleMode()
@@ -488,7 +490,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             content = routed.content
             // Whether the running config actually carries FakeDNS — used to arm
             // the post-connect health check only when it's worth checking.
-            val fakeDnsInConfig = content.contains("\"dns-fakeip\"")
+            fakeDnsInConfig = content.contains("\"dns-fakeip\"")
 
             markStage("core")
             Log.d(TAG, "Starting sing-box with config ${content.length} bytes...")
@@ -608,16 +610,25 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      * is no probe→reload→probe loop.
      */
     private fun runFakeDnsHealthCheck() {
+        val mine = fakeDnsCheck.incrementAndGet()
+        fun wanted() = mine == fakeDnsCheck.get() && !fakeDnsAutoDisabled && globalStatus.value == Status.Started
         try {
             Thread.sleep(3000) // let the tunnel + bridges settle
-            if (fakeDnsAutoDisabled || globalStatus.value != Status.Started) return
+            if (!wanted()) return
+            if (DeviceTime.wrong()) {
+                // Every certificate is refused by such a clock, whatever the server and FakeDNS are like. The check
+                // comes when the clock has been set (clockSet).
+                Log.w(TAG, "FakeDNS health check put off: the device's clock is wrong")
+                SupportNotes.add("check after the start: put off, the device's clock is wrong")
+                return
+            }
 
             // Test the fakeip/domain path first.
-            if (probeReachableThroughTunnel(attempts = 3)) {
+            if (probeReachableThroughTunnel(attempts = 3) { wanted() }) {
                 Log.i(TAG, "FakeDNS health check OK — reachable through tunnel")
                 return
             }
-            if (fakeDnsAutoDisabled || globalStatus.value != Status.Started) return
+            if (!wanted()) return
 
             // The domain probe failed. Whether the proxy answers by address (a
             // TLS handshake with a stable anycast IP, no DNS, fakeip-independent)
@@ -630,7 +641,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             // the session; turning it off for a dead server costs a reload and
             // FakeDNS's DNS bypass for the session (owner, 2026-12-03).
             val proxyAnswers = probeProxyAliveByIp()
-            if (fakeDnsAutoDisabled || globalStatus.value != Status.Started) return
+            if (!wanted()) return
             if (proxyAnswers) {
                 Log.w(TAG, "FakeDNS health check FAILED — proxy alive but fakeip path broken; auto-disabling FakeDNS and reloading")
                 SupportNotes.add("fakedns: off for the session (the proxy answers, names through FakeDNS do not)")
@@ -658,6 +669,52 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             }
         } catch (e: Exception) {
             Log.w(TAG, "FakeDNS health check error: ${e.message}")
+        }
+    }
+
+    /** What the clock says the device's start was, as of this service's start or the last time it was set. */
+    private var clockZero = 0L
+
+    /** Whether the config that runs has FakeDNS in it. */
+    @Volatile
+    private var fakeDnsInConfig = false
+
+    /** The number of the newest [runFakeDnsHealthCheck]; an older one still going says nothing more. */
+    private val fakeDnsCheck = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
+     * The device's clock was set (main thread). By a day or more, it was wrong, and what the start found with it was
+     * about the clock: no DoH answered the probe and every server failed its delay test, since no certificate was good,
+     * and FakeDNS may have gone off. All of that is found out again.
+     */
+    private fun clockSet() {
+        val before = clockZero
+        clockZero = DeviceTime.zero()
+        if (!DeviceTime.bigShift(before, clockZero)) return
+        Log.i(TAG, DeviceTime.shiftWords(before, clockZero))
+        SupportNotes.add(DeviceTime.shiftWords(before, clockZero))
+        fakeDnsCheck.incrementAndGet()
+        Thread({ startOverWithTheClockSet() }, "clock-set").start()
+    }
+
+    private fun startOverWithTheClockSet() {
+        try {
+            // Past the tunnel, as the probe at the app's start: dns-direct is asked there.
+            com.vpn4tv.app.utils.DnsProber.probe(DefaultNetworkMonitor.defaultNetwork)
+            val now = globalStatus.value
+            if (now != Status.Started && now != Status.Starting) return
+            fakeDnsAutoDisabled = false
+            val client = io.nekohasekai.libbox.Libbox.newStandaloneCommandClient()
+            try {
+                client.serviceReload()
+                Thread.sleep(1500) // as after a start: let the connections establish
+                if (globalStatus.value == Status.Started) client.urlTest("auto")
+            } finally {
+                client.disconnect()
+            }
+            if (fakeDnsInConfig) runFakeDnsHealthCheck()
+        } catch (e: Exception) {
+            Log.w(TAG, "after the clock was set: ${e.message}")
         }
     }
 
@@ -756,9 +813,9 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      * generate_204 returns 204 on success. Retries ride out the flaky first
      * seconds after a TV connects.
      */
-    private fun probeReachableThroughTunnel(attempts: Int): Boolean {
+    private fun probeReachableThroughTunnel(attempts: Int, wanted: () -> Boolean): Boolean {
         repeat(attempts) { i ->
-            if (fakeDnsAutoDisabled || globalStatus.value != Status.Started) return false
+            if (!wanted()) return false
             var conn: java.net.HttpURLConnection? = null
             try {
                 conn = (java.net.URL("https://www.youtube.com/generate_204").openConnection()
@@ -902,6 +959,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             RussiaDirectRuntime.rolledBack(Application.application, e.message)
             routed = RussiaDirectRuntime.Prepared(fallback, "off (session: the reload with it failed: ${e.message})", warn = true)
         }
+        fakeDnsInConfig = routed.content.contains("\"dns-fakeip\"")
         logRussiaDirect(routed)
         logNetwork()
         // Keys the reload's Outline start could not fetch: again, through the tunnel.
@@ -1376,12 +1434,14 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             return Service.START_NOT_STICKY
         }
 
+        clockZero = DeviceTime.zero()
         if (!receiverRegistered) {
             ContextCompat.registerReceiver(
                 service,
                 receiver,
                 IntentFilter().apply {
                     addAction(Action.SERVICE_CLOSE)
+                    addAction(Intent.ACTION_TIME_CHANGED)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
                     }
@@ -1937,6 +1997,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to inject bypass-lan rule: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
                 }
+            }
+            // The device's own time requests go past the tunnel: DeviceTime says why.
+            try {
+                content = DeviceTime.applyTo(content, DeviceTime.systemServers(Application.application))
+            } catch (e: Exception) {
+                Log.w(TAG, "the time requests stay in the tunnel: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
             }
             // Apps outside the VPN must not get in through the tun; the rule
             // goes first, ahead of the sniff/hijack-dns prelude.

@@ -287,6 +287,7 @@
     <string name="qr_bot_link">کد QR با پیوند به ربات</string>
     <string name="qr_import_page">کد QR با پیوند به صفحهٔ وارد کردن</string>
     <string name="install_broken_no_play">Google Play باز نشد. Google Play را روی این تلویزیون باز کنید، VPN4TV را پیدا کنید و دوباره نصب کنید.</string>
+    <string name="clock_wrong">تاریخ این دستگاه نادرست است: %1$s. تا اصلاح نشود، سایت‌ها و برنامه‌ها باز نمی‌شوند. معمولاً ظرف چند دقیقه خودبه‌خود درست می‌شود؛ اگر نشد، تاریخ را در تنظیمات بررسی کنید.</string>
     <string name="a11y_connect_vpn">اتصال VPN</string>
     <string name="a11y_disconnect_vpn">قطع اتصال VPN</string>
     <string name="a11y_choose_server">انتخاب سرور</string>
