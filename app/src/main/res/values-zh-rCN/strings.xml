@@ -127,6 +127,12 @@
     <string name="lan_import_done">已添加密钥——请查看电视</string>
     <string name="add_lan_fallback_hint">无法访问 Telegram？用其他方式添加密钥：</string>
     <string name="add_lan_fallback_button">通过局域网添加</string>
+    <string name="telegram_proxy_use">Telegram 打不开？使用我们的代理</string>
+    <string name="telegram_proxy_question">Telegram 打不开？</string>
+    <string name="telegram_proxy_title">Telegram 代理</string>
+    <string name="telegram_proxy_scan">用手机扫描二维码并打开页面。点击页面上的按钮，即可在 Telegram 中启用我们的代理。然后返回发给机器人的代码。</string>
+    <string name="telegram_proxy_back">返回代码</string>
+    <string name="telegram_proxy_qr">包含代理页面链接的二维码</string>
     <string name="manual_import_title">手动导入</string>
     <string name="setting_manual_import_desc">粘贴链接以添加密钥</string>
     <string name="manual_import_hint">粘贴密钥链接、服务器链接（vless://、ss://…）或 sing-box 配置。</string>

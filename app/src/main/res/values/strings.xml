@@ -120,6 +120,12 @@
     <string name="lan_import_done">Key added — check your TV</string>
     <string name="add_lan_fallback_hint">Telegram not reachable? Add your key another way:</string>
     <string name="add_lan_fallback_button">Add over local network</string>
+    <string name="telegram_proxy_use">Telegram won\'t open? Use our proxy</string>
+    <string name="telegram_proxy_question">Telegram won\'t open?</string>
+    <string name="telegram_proxy_title">Proxy for Telegram</string>
+    <string name="telegram_proxy_scan">Scan the QR code with your phone and open the page. The button on it turns on our proxy in Telegram. Then come back to the code for the bot.</string>
+    <string name="telegram_proxy_back">Back to the code</string>
+    <string name="telegram_proxy_qr">QR code with a link to the proxy page</string>
     <string name="manual_import_title">Manual import</string>
     <string name="setting_manual_import_desc">Add a key by pasting its link</string>
     <string name="manual_import_hint">Paste a key link, server links (vless://, ss://, …), or a sing-box config.</string>

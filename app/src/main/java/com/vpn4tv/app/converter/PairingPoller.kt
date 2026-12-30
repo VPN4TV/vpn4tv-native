@@ -1,5 +1,6 @@
 package com.vpn4tv.app.converter
 
+import com.vpn4tv.app.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,11 @@ class PairingPoller(
 
     private val linkState = MutableStateFlow(PairingLink.Connecting)
     val link: StateFlow<PairingLink> = linkState.asStateFlow()
+
+    private val proxyState = MutableStateFlow<TelegramProxy?>(null)
+
+    /** Our proxy for Telegram, while the server names one. */
+    val proxy: StateFlow<TelegramProxy?> = proxyState.asStateFlow()
 
     /** Connections that stand at this moment, of both ids. */
     private val standing = AtomicInteger(0)
@@ -213,7 +219,12 @@ class PairingPoller(
                         if (event.place < usual) working.place = event.place
                         doors.answered(urls[event.place])
                         linkState.value = PairingLink.Connected
-                        answer = if (event.json.optString("type") == "timeout") Answer.Nothing else Answer.Data(event.json)
+                        answer = if (event.json.optString("type") == "timeout") {
+                            proxyState.value = TelegramProxy.of(event.json, urls[event.place])
+                            Answer.Nothing
+                        } else {
+                            Answer.Data(event.json)
+                        }
                     } else {
                         order.firstOrNull { it !in asked }?.let { askAt(it) }
                         // Every address has failed and none was even reached: the network is shut to them.
@@ -282,6 +293,10 @@ class PairingPoller(
 
         private const val TIMEOUT_MS = 30_000
 
+        private val userAgent by lazy {
+            listOfNotNull(System.getProperty("http.agent"), "VPN4TV-Native/${BuildConfig.VERSION_NAME}").joinToString(" ")
+        }
+
         private const val NEW = 0
         private const val STANDS = 1
         private const val ENDED = 2
@@ -308,6 +323,8 @@ class PairingPoller(
                         if (!waiting.isActive) throw java.io.IOException("not waited for any more")
                         it.connectTimeout = TIMEOUT_MS
                         it.readTimeout = TIMEOUT_MS
+                        // The app's version behind what Android says of the device: the server reads the model there.
+                        it.setRequestProperty("User-Agent", userAgent)
                     }
                     // Up to Android 7 closing does not end a connect: not asked any more after all, the server would
                     // give the key to a question nobody waits for.

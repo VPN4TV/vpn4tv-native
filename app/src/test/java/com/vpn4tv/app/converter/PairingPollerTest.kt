@@ -184,7 +184,8 @@ class PairingPollerTest {
     @Test
     fun ourServersOwnErrorIsNotTheUsersConnection() = run {
         // Both addresses are reached and answer 502 at once, round after round, while our server restarts.
-        val poller = poller(steadyMs = 60_000)
+        // A long pause: after one of a millisecond the first address was asked again before the second had connected.
+        val poller = poller(steadyMs = 60_000, longPauseMs = 60_000)
         repeat(3) {
             val answer = async { poller.poll("a") }
             next(api + "a").run { connect(); fails() }
@@ -382,6 +383,46 @@ class PairingPollerTest {
             assertFalse("a TCP connection alone is no connection to our server", connected.get())
             request.cancelAndJoin()
             assertTrue("the connection is closed", closed.await(5, TimeUnit.SECONDS))
+        }
+    }
+
+    private val webproxy = "tg://webproxy?server=proxy.example.com&secret=dd00000000000000000000000000000000"
+
+    @Test
+    fun theProxyForTelegramIsTheOneTheLastAnswerNames() = runBlocking {
+        val poller = PairingPoller(
+            ask = { url, connected -> Call(url, connected).also { calls.send(it) }.reply.await() },
+            addresses = { id -> listOf("https://api.example/poll?uuid=$id&redeliver=1", "https://bell.example/x/poll?uuid=$id") },
+            working = working, joinAfterMs = 60_000, steadyAfterMs = 1, silentAfterMs = 60_000, pauseMs = 1, longPauseMs = 1,
+        )
+        val asking = launch { poller.listen("1") { } }
+        withTimeout(10_000) {
+            assertNull(poller.proxy.value)
+            calls.receive().reply.complete("""{"type":"timeout","tg":["$webproxy","tg://proxy?server=192.0.2.10&port=443&secret=dd00"]}""")
+            val proxy = poller.proxy.first { it != null }!!
+            assertEquals(webproxy, proxy.link)
+            assertEquals("https://api.example/tg?c=1234567890", proxy.page("1234567890"))
+            // What the bot sends says nothing of it.
+            calls.receive().reply.complete(name)
+            // The other address answers: its page.
+            calls.receive().fails()
+            calls.receive().also { assertTrue(it.url.startsWith("https://bell.example/x/poll")) }
+                .reply.complete("""{"type":"timeout","tg":["$webproxy"]}""")
+            poller.proxy.first { it?.page("1") == "https://bell.example/x/tg?c=1" }
+            // The server names none any more.
+            calls.receive().reply.complete(nothing)
+            poller.proxy.first { it == null }
+        }
+        asking.cancelAndJoin()
+    }
+
+    @Test
+    fun onlyAProxyForTelegramIsTakenFromTheServer() {
+        fun link(tg: String) = TelegramProxy.of(org.json.JSONObject("""{"type":"timeout","tg":$tg}"""), "https://api/poll?uuid=1")?.link
+        assertEquals(webproxy, link("""["$webproxy"]"""))
+        assertEquals("tg://proxy?server=192.0.2.10", link("""["https://t.me/webproxy?server=a","tg://resolve?domain=x",7,null,"tg://proxy?server=192.0.2.10"]"""))
+        for (none in listOf("[]", "\"$webproxy\"", "{}", "null", """["intent://x#Intent;end"]""", """["tg://webproxy"]""", """[" $webproxy"]""", """["tg://proxy?server=a b"]""")) {
+            assertNull(none, link(none))
         }
     }
 }

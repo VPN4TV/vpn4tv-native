@@ -127,6 +127,12 @@
     <string name="lan_import_done">کلید اضافه شد — تلویزیون را بررسی کنید</string>
     <string name="add_lan_fallback_hint">تلگرام در دسترس نیست؟ کلید را به روش دیگری اضافه کنید:</string>
     <string name="add_lan_fallback_button">افزودن از طریق شبکهٔ محلی</string>
+    <string name="telegram_proxy_use">تلگرام باز نمی‌شود؟ از پراکسی ما استفاده کنید</string>
+    <string name="telegram_proxy_question">تلگرام باز نمی‌شود؟</string>
+    <string name="telegram_proxy_title">پراکسی برای تلگرام</string>
+    <string name="telegram_proxy_scan">کد QR را با تلفن اسکن و صفحه را باز کنید. دکمهٔ آن صفحه پراکسی ما را در تلگرام روشن می‌کند. بعد به کد ربات برگردید.</string>
+    <string name="telegram_proxy_back">بازگشت به کد</string>
+    <string name="telegram_proxy_qr">کد QR با پیوند به صفحهٔ پراکسی</string>
     <string name="manual_import_title">وارد کردن دستی</string>
     <string name="setting_manual_import_desc">افزودن کلید با چسباندن پیوند آن</string>
     <string name="manual_import_hint">پیوند کلید، پیوند سرورها (vless://، ss://، …) یا پیکربندی sing-box را بچسبانید.</string>

@@ -118,6 +118,12 @@
     <string name="lan_import_done">تمت إضافة المفتاح — تحقّق من التلفزيون</string>
     <string name="add_lan_fallback_hint">تعذّر الوصول إلى تيليجرام؟ أضف مفتاحك بطريقة أخرى:</string>
     <string name="add_lan_fallback_button">إضافة عبر الشبكة المحلية</string>
+    <string name="telegram_proxy_use">تيليجرام لا يفتح؟ استخدم البروكسي الخاص بنا</string>
+    <string name="telegram_proxy_question">تيليجرام لا يفتح؟</string>
+    <string name="telegram_proxy_title">بروكسي لتيليجرام</string>
+    <string name="telegram_proxy_scan">امسح رمز QR بالهاتف وافتح الصفحة. الزر الموجود فيها يشغّل البروكسي الخاص بنا في تيليجرام. ثم عد إلى رمز البوت.</string>
+    <string name="telegram_proxy_back">العودة إلى الرمز</string>
+    <string name="telegram_proxy_qr">رمز QR يحتوي على رابط صفحة البروكسي</string>
     <string name="manual_import_title">استيراد يدوي</string>
     <string name="setting_manual_import_desc">إضافة مفتاح بلصق رابطه</string>
     <string name="manual_import_hint">الصق رابط مفتاح، أو روابط خوادم (vless://، ss://، …)، أو تكوين sing-box.</string>

@@ -118,6 +118,12 @@
     <string name="lan_import_done">Ключ додано — перевірте телевізор</string>
     <string name="add_lan_fallback_hint">Telegram недоступний? Додайте ключ іншим способом:</string>
     <string name="add_lan_fallback_button">Додати через локальну мережу</string>
+    <string name="telegram_proxy_use">Telegram не відкривається? Скористайтеся нашим проксі</string>
+    <string name="telegram_proxy_question">Telegram не відкривається?</string>
+    <string name="telegram_proxy_title">Проксі для Telegram</string>
+    <string name="telegram_proxy_scan">Відскануйте QR-код телефоном і відкрийте сторінку. Кнопка на ній увімкне в Telegram наш проксі. Потім поверніться до коду для бота.</string>
+    <string name="telegram_proxy_back">Повернутися до коду</string>
+    <string name="telegram_proxy_qr">QR-код із посиланням на сторінку проксі</string>
     <string name="manual_import_title">Ручний імпорт</string>
     <string name="setting_manual_import_desc">Додати ключ, вставивши посилання</string>
     <string name="manual_import_hint">Вставте посилання на ключ, посилання серверів (vless://, ss://, …) або конфігурацію sing-box.</string>

@@ -2,6 +2,7 @@ package com.vpn4tv.app.ui
 
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -46,6 +47,7 @@ import com.vpn4tv.app.bg.BoxService
 import com.vpn4tv.app.constant.Status
 import com.vpn4tv.app.converter.ConfigGenerator
 import com.vpn4tv.app.converter.ProxyParser
+import com.vpn4tv.app.converter.TelegramProxy
 import com.vpn4tv.app.database.Profile
 import com.vpn4tv.app.database.ProfileManager
 import com.vpn4tv.app.database.Settings
@@ -293,6 +295,11 @@ fun AddKeyContent(
         )
     }
     val link by poller.link.collectAsState()
+    // Our proxy for those whose Telegram does not open. A phone opens it at once; a TV shows the page with it instead
+    // of the bot's QR: two codes side by side, and nobody knows which one is for what.
+    val proxy by poller.proxy.collectAsState()
+    var proxyOnTv by remember { mutableStateOf(false) }
+    val proxyHere = proxy?.takeIf { proxyOnTv && !isAdding && !isDone }
     // The ids count as seen for as long as they are on the screen.
     LaunchedEffect(uuid) {
         while (true) {
@@ -526,7 +533,12 @@ fun AddKeyContent(
                 }
                 if (stacked) {
                     Column(block, horizontalAlignment = Alignment.CenterHorizontally) {
-                        qrBitmap?.let { bmp -> QrImage(bmp, qrSize, stringResource(R.string.qr_bot_link)) }
+                        // Its place from the start: it is drawn a moment later, and the code would jump aside.
+                        Box(Modifier.size(qrSize)) {
+                            Box(Modifier.size(qrSize)) {
+                            qrBitmap?.let { bmp -> QrImage(bmp, qrSize, stringResource(R.string.qr_bot_link)) }
+                        }
+                        }
                         // Little: the code brings a white margin of its own, and the screen is full to the last line.
                         Spacer(Modifier.height(6.dp))
                         texts()
@@ -555,6 +567,8 @@ fun AddKeyContent(
                         progress()
                     }
                 }
+            } else if (proxyHere != null) {
+                TvTelegramProxy(proxyHere.page(code10), qrSize, qrPixels, onBack = { proxyOnTv = false })
             } else {
                 tvCode(false, Modifier.fillMaxWidth())
             }
@@ -604,6 +618,39 @@ fun AddKeyContent(
         if (!tight) {
             Spacer(Modifier.height(24.dp))
             progress()
+        }
+
+        // Under everything a finger or the remote may be on its way to: the server names the proxy some seconds after
+        // the screen has opened.
+        if (Device.isTv && !playHere) {
+            val asked = remember { FocusRequester() }
+            var wasOpen by remember { mutableStateOf(false) }
+            LaunchedEffect(proxyOnTv) {
+                if (wasOpen && !proxyOnTv) {
+                    withFrameNanos { }
+                    runCatching { asked.requestFocus() }
+                }
+                wasOpen = proxyOnTv
+            }
+            Spacer(Modifier.height(16.dp))
+            // Its place is kept from the start: on Home all this stands in the middle of the screen, and the code
+            // would move while a phone reads it.
+            Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                if (proxy != null && !proxyOnTv && !isAdding && !isDone) {
+                    TvOutlinedButton(
+                        onClick = { proxyOnTv = true }, modifier = Modifier.focusRequester(asked), focusedScale = 1.03f,
+                    ) {
+                        TvText(stringResource(R.string.telegram_proxy_question), style = TvMaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        } else if (!Device.isTv && !isAdding && !isDone) {
+            proxy?.let { p ->
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = { openTelegramProxy(context, p, code10) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.telegram_proxy_use), fontSize = 16.sp, textAlign = TextAlign.Center)
+                }
+            }
         }
 
         // LAN-import fallback: appears with the first sign of no connection to
@@ -681,6 +728,42 @@ private fun CodeCard(code: String, size: androidx.compose.ui.unit.TextUnit, modi
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                 .semantics { contentDescription = spokenCode(code) },
         )
+    }
+}
+
+/** On a TV, in the bot's place: the QR of the [page] with our proxy for Telegram, and what to do with it. */
+@Composable
+private fun TvTelegramProxy(page: String, qrSize: Dp, qrPixels: Int, onBack: () -> Unit) {
+    val qr by produceState<Bitmap?>(initialValue = null, page, qrPixels) {
+        value = withContext(Dispatchers.Default) { generateQrBitmap(page, qrPixels) }
+    }
+    val type = TvMaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    val title = stringResource(R.string.telegram_proxy_title)
+    val how = stringResource(R.string.telegram_proxy_scan)
+    val back = stringResource(R.string.telegram_proxy_back)
+    val backFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { backFocus.requestFocus() }
+    }
+    BackHandler(onBack = onBack)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(qrSize)) { qr?.let { QrImage(it, qrSize, stringResource(R.string.telegram_proxy_qr)) } }
+        Spacer(Modifier.width(48.dp))
+        Column(Modifier.width(380.dp)) {
+            TvText(title, style = type.titleLarge, fontWeight = FontWeight.Bold, color = colors.onBackground)
+            Spacer(Modifier.height(12.dp))
+            TvText(how, style = type.bodyLarge, color = colors.onSurfaceVariant)
+            Spacer(Modifier.height(20.dp))
+            // TalkBack on a TV reads only what has the focus.
+            TvOutlinedButton(
+                onClick = onBack, focusedScale = 1.03f,
+                modifier = Modifier.focusRequester(backFocus).semantics { contentDescription = "$title. $how $back" },
+            ) {
+                TvText(back, style = type.bodyMedium)
+            }
+        }
     }
 }
 

@@ -119,6 +119,12 @@
     <string name="lan_import_done">Chave adicionada — confira na TV</string>
     <string name="add_lan_fallback_hint">O Telegram não abre? Adicione a chave de outra forma:</string>
     <string name="add_lan_fallback_button">Adicionar pela rede local</string>
+    <string name="telegram_proxy_use">O Telegram não abre? Use o nosso proxy</string>
+    <string name="telegram_proxy_question">O Telegram não abre?</string>
+    <string name="telegram_proxy_title">Proxy para o Telegram</string>
+    <string name="telegram_proxy_scan">Leia o código QR com o celular e abra a página. O botão que aparece nela ativa o nosso proxy no Telegram. Depois volte ao código para o bot.</string>
+    <string name="telegram_proxy_back">Voltar ao código</string>
+    <string name="telegram_proxy_qr">Código QR com um link para a página do proxy</string>
     <string name="manual_import_title">Importação manual</string>
     <string name="setting_manual_import_desc">Adicione uma chave colando o link dela</string>
     <string name="manual_import_hint">Cole o link de uma chave, links de servidores (vless://, ss://, …) ou uma configuração do sing-box.</string>

@@ -96,6 +96,12 @@
     <string name="lan_import_done">Clave agregada; revisa el televisor</string>
     <string name="add_lan_fallback_hint">¿No puedes acceder a Telegram? Agrega tu clave de otra forma:</string>
     <string name="add_lan_fallback_button">Agregar por la red local</string>
+    <string name="telegram_proxy_use">¿Telegram no se abre? Usa nuestro proxy</string>
+    <string name="telegram_proxy_question">¿Telegram no se abre?</string>
+    <string name="telegram_proxy_title">Proxy para Telegram</string>
+    <string name="telegram_proxy_scan">Escanea el código QR con el teléfono y abre la página. El botón que verás allí activa nuestro proxy en Telegram. Después vuelve al código para el bot.</string>
+    <string name="telegram_proxy_back">Volver al código</string>
+    <string name="telegram_proxy_qr">Código QR con un enlace a la página del proxy</string>
     <string name="manual_import_title">Importación manual</string>
     <string name="setting_manual_import_desc">Agregar una clave pegando su enlace</string>
     <string name="manual_import_hint">Pega el enlace de una clave, enlaces de servidores (vless://, ss://, …) o una configuración de sing-box.</string>

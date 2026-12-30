@@ -46,6 +46,7 @@
     <string name="action_disconnect">Desligar</string>
     <string name="servers_empty">Ligue a VPN primeiro para ver os servidores</string>
     <string name="add_scan_qr">ou leia o código QR com o telemóvel</string>
+    <string name="telegram_proxy_scan">Leia o código QR com o telemóvel e abra a página. O botão que aparece nela ativa o nosso proxy no Telegram. Depois volte ao código para o bot.</string>
     <string name="add_enter_on_web">ou introduza-o em api.vpn4tv.com</string>
     <string name="add_connecting">A ligar ao servidor…</string>
     <string name="add_waiting">Ligado. A aguardar a chave</string>

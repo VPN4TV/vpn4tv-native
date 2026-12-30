@@ -127,6 +127,12 @@
     <string name="lan_import_done">已新增金鑰——請查看電視</string>
     <string name="add_lan_fallback_hint">無法連上 Telegram？用其他方式新增金鑰：</string>
     <string name="add_lan_fallback_button">透過區域網路新增</string>
+    <string name="telegram_proxy_use">Telegram 打不開？使用我們的代理</string>
+    <string name="telegram_proxy_question">Telegram 打不開？</string>
+    <string name="telegram_proxy_title">Telegram 代理</string>
+    <string name="telegram_proxy_scan">用手機掃描 QR 碼並開啟頁面。點按頁面上的按鈕，即可在 Telegram 中啟用我們的代理。然後返回要傳給機器人的代碼。</string>
+    <string name="telegram_proxy_back">返回代碼</string>
+    <string name="telegram_proxy_qr">含代理頁面連結的 QR 碼</string>
     <string name="manual_import_title">手動匯入</string>
     <string name="setting_manual_import_desc">貼上連結以新增金鑰</string>
     <string name="manual_import_hint">貼上金鑰連結、伺服器連結（vless://、ss://…）或 sing-box 設定。</string>

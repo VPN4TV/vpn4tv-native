@@ -557,6 +557,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             report(StartOutcome.Connected)
             SupportNotes.add("started")
             com.vpn4tv.app.utils.SessionJournal.vpn(true, "started")
+            com.vpn4tv.app.utils.OwnTraffic.begin()
             fetchOutlineKeysAgain(profile.typed.path)
             // A report "Send to support" could not send goes now, if this start gave it a way.
             com.vpn4tv.app.utils.SupportReport.retryPendingLater(Application.application)

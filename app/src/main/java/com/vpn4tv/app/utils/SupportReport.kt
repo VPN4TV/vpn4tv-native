@@ -230,6 +230,7 @@ object SupportReport {
             val next = if (BoxService.proxyMode != Settings.isProxyMode) " (the other from the next start on)" else ""
             "vpn: ${status.name.lowercase(Locale.US)}, mode $mode$next$alwaysOn"
         }
+        line { OwnTraffic.line() }
         line {
             BoxService.lastError.value?.let { error ->
                 "last error: ${error.reason.name}" + error.detail?.let { ": ${LogPrivacy.redactLinks(it)}" }.orEmpty()

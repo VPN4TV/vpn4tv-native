@@ -3,6 +3,7 @@ package com.vpn4tv.app.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.vpn4tv.app.converter.TelegramProxy
 
 /**
  * Opens a Telegram bot or channel ([domain]) in the Telegram app through tg://, and its web
@@ -20,5 +21,16 @@ fun openTelegram(context: Context, domain: String, start: String? = null) {
     } catch (_: RuntimeException) {
         // No Telegram app (ActivityNotFoundException) or a broken handler: the web address.
         runCatching { open(web) }
+    }
+}
+
+/** Opens our [proxy] in the Telegram app, which asks whether to turn it on; without the app, the page that says so. */
+fun openTelegramProxy(context: Context, proxy: TelegramProxy, digits: String) {
+    fun open(link: String) =
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    try {
+        open(proxy.link)
+    } catch (_: RuntimeException) {
+        runCatching { open(proxy.page(digits)) }
     }
 }
