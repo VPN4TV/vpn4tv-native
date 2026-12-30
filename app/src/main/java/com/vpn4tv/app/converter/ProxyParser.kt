@@ -746,6 +746,11 @@ object ProxyParser {
             put("username", username)
             put("password", password)
             if (isQuic) put("quic", true)
+            // UDP inside the server's own connection, where the link says the server takes it (uot=2, the version of
+            // sing-box's protocol). Without a word naive carries TCP only (ConfigGenerator.carriesUdp).
+            params["uot"]?.toIntOrNull()?.takeIf { it in 1..2 }?.let { version ->
+                put("udp_over_tcp", JSONObject().put("enabled", true).put("version", version))
+            }
             // No alpn: the naive outbound sets its own (h2/h3) and HARD-REJECTS
             // a user-supplied tls.alpn ("alpn is not supported on naive
             // outbound"), which would brick the profile at connect. Same for
