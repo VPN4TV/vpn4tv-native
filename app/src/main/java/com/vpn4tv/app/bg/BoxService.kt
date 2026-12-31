@@ -1165,7 +1165,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     /** The core started or reloaded with [config]; [WifiRules] follows it first. */
     private fun startCore(config: String) {
         // Every start and reload tries all the servers: a refresh may have mended one the core refused before.
-        var attempt = config
+        var attempt = try {
+            FakeAddresses.forStart(config)
+        } catch (e: Exception) {
+            Log.w(TAG, "the made-up addresses given out before are not kept: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+            config
+        }
         var leftOut = 0
         var tell = false
         var renewed = false
