@@ -9,7 +9,6 @@ import com.vpn4tv.app.converter.KeyPage
 import com.vpn4tv.app.converter.ProxyParser
 import com.vpn4tv.app.database.Profile
 import com.vpn4tv.app.database.ProfileManager
-import com.vpn4tv.app.database.Settings
 import com.vpn4tv.app.database.TypedProfile
 import com.vpn4tv.app.ui.isGenericProxyTag
 import java.io.File
@@ -113,7 +112,7 @@ object ProfileImporter {
                     typed.lastUpdated = java.util.Date()
                 }
             )
-            Settings.selectedProfile = profile.id
+            com.vpn4tv.app.bg.BoxService.chooseKey(profile)
             Log.d(TAG, "Imported ${profile.name}: ${proxies.size} proxies (selected)")
             Result.success(profileName)
         } catch (e: Exception) {

@@ -454,7 +454,7 @@ class MainActivity : ComponentActivity() {
                     typed.path = configPath
                 }
             )
-            Settings.selectedProfile = profile.id
+            BoxService.chooseKey(profile)
             profileImported.postValue((profileImported.value ?: 0) + 1)
             Log.d(TAG, "Imported profile via intent: $name (${proxies.size} proxies)")
         } catch (e: Exception) {
@@ -603,7 +603,7 @@ class MainActivity : ComponentActivity() {
         )
 
         updateProfileConfig(profile)
-        Settings.selectedProfile = profile.id
+        BoxService.chooseKey(profile)
     }
 
     private fun updateProfileConfig(profile: Profile) {

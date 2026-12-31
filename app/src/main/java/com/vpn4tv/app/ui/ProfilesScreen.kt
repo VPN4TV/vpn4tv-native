@@ -70,7 +70,7 @@ fun ProfilesScreen(
 
     val select: (Profile) -> Unit = { profile ->
         scope.launch(Dispatchers.IO) {
-            Settings.selectedProfile = profile.id
+            com.vpn4tv.app.bg.BoxService.chooseKey(profile)
             withContext(Dispatchers.Main) { selectedId = profile.id }
         }
     }
@@ -95,7 +95,10 @@ fun ProfilesScreen(
                 File(com.vpn4tv.app.converter.ConfigGenerator.serversRecordPath(profile.typed.path)).delete()
             }
             // The next key takes the place of the chosen one: with none chosen «Connect» said there was no key at all.
-            if (selectedId == profile.id) Settings.selectedProfile = ProfileManager.list().firstOrNull()?.id ?: -1L
+            if (selectedId == profile.id) {
+                val next = ProfileManager.list().firstOrNull()
+                if (next != null) com.vpn4tv.app.bg.BoxService.chooseKey(next) else Settings.selectedProfile = -1L
+            }
             withContext(Dispatchers.Main) { reload() }
         }
     }

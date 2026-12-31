@@ -33,6 +33,7 @@ import com.vpn4tv.app.constant.Action
 import com.vpn4tv.app.constant.Alert
 import com.vpn4tv.app.constant.ServiceMode
 import com.vpn4tv.app.constant.Status
+import com.vpn4tv.app.database.Profile
 import com.vpn4tv.app.database.ProfileManager
 import com.vpn4tv.app.database.Settings
 import com.vpn4tv.app.ktx.hasPermission
@@ -202,6 +203,20 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                     Application.application.packageName,
                 ),
             )
+        }
+
+        /**
+         * Makes [profile] the key the VPN uses. A tunnel that is up goes over
+         * to it at once, as on the desktop and on Apple. It used to stay with
+         * the previous key until the next connect, while Home already named
+         * the new one. A key that has never been read from its server has
+         * nothing to go over to: the tunnel stays, and the refresh that brings
+         * its servers reloads it. Off the main thread.
+         */
+        fun chooseKey(profile: Profile) {
+            if (Settings.selectedProfile == profile.id) return
+            Settings.selectedProfile = profile.id
+            if (File(profile.typed.path).length() > 0) reloadIfRunning()
         }
 
         /**

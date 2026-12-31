@@ -932,7 +932,7 @@ private suspend fun processConfigs(
         // another key" flow look broken ("it says done but nothing changed").
         // The profile row exists now: a failed selection must not report the
         // import as failed, or the server's copy of the key would add it again.
-        runCatching { Settings.selectedProfile = profile.id }
+        runCatching { BoxService.chooseKey(profile) }
             .onFailure { Log.e("AddProfile", "Select the added profile failed", it) }
 
         Log.d("AddProfile", "Added ${profile.name}: ${proxies.size} proxies (selected)")

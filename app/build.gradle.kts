@@ -55,8 +55,8 @@ android {
         // checks our HTTPS (the own-infra connections by IP with a pinned SNI);
         // and a run on an Android 17 device (memory limiter, BAL, ECH).
         targetSdk = 36
-        versionCode = 59100
-        versionName = "5.9.1"
+        versionCode = 59200
+        versionName = "5.9.2"
         // When the code of this build was committed, seconds since 1970: a device whose clock says less has a wrong
         // clock for certain (bg/DeviceTime). 0 where there is no git: the app then never says so.
         buildConfigField(
