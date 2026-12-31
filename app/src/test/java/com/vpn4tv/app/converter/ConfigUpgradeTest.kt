@@ -351,13 +351,34 @@ class ConfigUpgradeTest {
         assertFalse("TT 2: ${mixed.outbound("TT 2")}", mixed.outbound("TT 2").has("network"))
         // FakeDNS stays.
         assertTrue(mixed.has("experimental"))
-        // With FakeDNS and TrustTunnel, UDP names are resolved on the route right after hijack-dns:
-        // the TrustTunnel relay takes addresses only.
-        if (mixed.getJSONObject("dns").getJSONArray("servers").objects().any { it.optString("type") == "fakeip" }) {
-            val actions = mixed.routeRules().map { it.optString("action") }
-            assertEquals(listOf("sniff", "hijack-dns", "resolve"), actions.take(3))
-            assertEquals(ConfigGenerator.udpResolveRule().toString(), mixed.routeRules()[2].toString())
-        }
+        // The TrustTunnel relay takes addresses only: the core resolves names for it, and for it alone.
+        assertEquals(ConfigGenerator.udpDomainResolver().toString(), mixed.outbound("TT 2").getJSONObject("udp_domain_resolver").toString())
+        for (tag in listOf("SS 1", "OL 2", "AWG 2", "OLC 2")) assertFalse(tag, mixed.outbound(tag).has("udp_domain_resolver"))
+        assertTrue(mixed.routeRules().none { it.optString("action") == "resolve" })
+    }
+
+    /** 5.4.0 to 5.9.1 resolved the names of UDP flows on the route, for every server of a profile with TrustTunnel. */
+    @Test
+    fun theUdpResolveRuleOfTheRouteGoes() {
+        val now = generated(fixtures.getValue("mixed")).singboxJson
+        val old = JSONObject(now)
+        old.outbound("TT 2").remove("udp_domain_resolver")
+        val rules = old.getJSONObject("route").getJSONArray("rules")
+        val written = JSONObject("""{"network":"udp","action":"resolve","server":"dns-remote","strategy":"prefer_ipv4"}""")
+        val items = (0 until rules.length()).map { rules.get(it) }.toMutableList().apply { add(2, written) }
+        old.getJSONObject("route").put("rules", JSONArray(items))
+
+        val upgraded = ConfigUpgrade.upgrade(old.toString(), sidecarsOf("mixed"))
+        assertEquals(canonical(JSONObject(now)), canonical(JSONObject(upgraded.json!!)))
+        assertEquals(
+            listOf("TT 2: UDP names resolved for TrustTunnel", "rule {udp → resolve} removed"),
+            upgraded.changes,
+        )
+
+        // A rule somebody wrote otherwise is not the one: it stays.
+        old.getJSONObject("route").getJSONArray("rules").getJSONObject(2).put("strategy", "ipv6_only")
+        val kept = JSONObject(ConfigUpgrade.upgrade(old.toString(), sidecarsOf("mixed")).json!!)
+        assertEquals(1, kept.routeRules().count { it.optString("action") == "resolve" })
     }
 
     @Test

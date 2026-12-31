@@ -26,9 +26,9 @@ import org.json.JSONObject
  *     that NTP rule;
  *  5. the socks outbounds to the TrustTunnel bridge carry plain SOCKS5 UDP
  *     (no network limit; its relay takes this process's datagrams only), and
- *     a config with FakeDNS and such an outbound resolves the names of UDP
- *     flows on the route, right after hijack-dns (the relay takes addresses
- *     only);
+ *     the core resolves the names of their UDP flows (udp_domain_resolver:
+ *     the relay takes addresses only); the rule of the route that did it for
+ *     the UDP of every server (5.4.0 to 5.9.1) goes;
  *  6. the socks outbounds to the xray bridge become vless outbounds to it
  *     (ConfigGenerator.toXrayBridgeOutbound), and the SOCKS5 inbounds of the
  *     xray sidecar VLESS ones (XrayConfigGenerator): UDP rides inside the
@@ -186,12 +186,20 @@ object ConfigUpgrade {
             }
         }
 
-        // 5b. With FakeDNS, the names of UDP flows are resolved on the route
-        // before TrustTunnel gets them: its relay takes addresses only.
-        if (bridges.any { port(it) in ttPorts } && hasFakeDns(root) && objects(rules).none { isUdpResolve(it) }) {
-            val hijack = (0 until rules.length()).firstOrNull { rules.optJSONObject(it)?.optString("action") == "hijack-dns" }
-            route.put("rules", insertAt(rules, if (hijack == null) 0 else hijack + 1, ConfigGenerator.udpResolveRule()))
-            changes += "UDP names resolved on the route (TrustTunnel)"
+        // 5b. TrustTunnel's relay takes addresses only: the core resolves the
+        // names of its UDP flows, for this outbound alone. 5.4.0 to 5.9.1 had
+        // a rule for the UDP of the whole profile instead, and every other
+        // server then left for one site by two addresses.
+        for (outbound in bridges) {
+            if (!isSocks(outbound) || port(outbound) !in ttPorts || outbound.has("udp_domain_resolver")) continue
+            outbound.put("udp_domain_resolver", ConfigGenerator.udpDomainResolver())
+            changes += "${outbound.optString("tag")}: UDP names resolved for TrustTunnel"
+        }
+        for (i in rules.length() - 1 downTo 0) {
+            if (rules.optJSONObject(i)?.let { isUdpResolve(it) } == true) {
+                rules.remove(i)
+                changes += "rule {udp → resolve} removed"
+            }
         }
 
         // 6b. The xray sidecar: VLESS inbounds in place of SOCKS5 ones, once
@@ -249,18 +257,17 @@ object ConfigUpgrade {
         return root.toString()
     }
 
-    private fun hasFakeDns(root: JSONObject): Boolean =
-        objects(root.optJSONObject("dns")?.optJSONArray("servers") ?: JSONArray()).any { it.optString("type") == "fakeip" }
-
+    /** The rule 5.4.0 to 5.9.1 wrote for TrustTunnel, and no other: every key of it. */
     private fun isUdpResolve(rule: JSONObject): Boolean =
-        rule.optString("action") == "resolve" && rule.optString("network") == "udp"
+        rule.length() == 4 && rule.opt("action") == "resolve" && rule.opt("network") == "udp" &&
+            rule.opt("server") == DNS_REMOTE && rule.opt("strategy") == "prefer_ipv4"
 
     /** Exactly [ConfigGenerator.ntpDirectRule]. */
     private fun isNtpDirect(rule: JSONObject): Boolean =
         rule.length() == 4 && rule.opt("network") == "udp" && rule.optInt("port", -1) == 123 &&
             rule.opt("action") == "route" && rule.opt("outbound") == DIRECT
 
-    /** [insertAt] into [array] itself: later steps hold the same route.rules. */
+    /** [value] into [array] itself, ahead of its item [index]: later steps hold the same route.rules. */
     private fun insertInPlace(array: JSONArray, index: Int, value: JSONObject) {
         val items = (0 until array.length()).map { array.get(it) }
         for (i in array.length() - 1 downTo 0) array.remove(i)
@@ -269,16 +276,6 @@ object ConfigUpgrade {
             array.put(item)
         }
         if (index >= items.size) array.put(value)
-    }
-
-    private fun insertAt(array: JSONArray, index: Int, value: JSONObject): JSONArray {
-        val out = JSONArray()
-        for (i in 0 until array.length()) {
-            if (i == index) out.put(value)
-            out.put(array.get(i))
-        }
-        if (index >= array.length()) out.put(value)
-        return out
     }
 
     /**

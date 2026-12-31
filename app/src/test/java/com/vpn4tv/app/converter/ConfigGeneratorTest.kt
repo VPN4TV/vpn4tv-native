@@ -246,61 +246,64 @@ class ConfigGeneratorTest {
         assertCarriesPlainUdp(config.outbound("TT"))
         assertEquals("shadowsocks", config.outbound("SS").getString("type"))
         assertFalse(config.outbound("SS").has("udp_over_tcp"))
-        // TrustTunnel is in it: UDP names are resolved on the route, nothing refused.
-        assertEquals(listOf("resolve"), udpRules(config).map { it.getString("action") })
+        // Nothing refused, and no rule for the UDP of every server.
+        assertTrue(udpRules(config).isEmpty())
         assertNoLeak(config)
         assertTrue(config.getJSONObject("experimental").getJSONObject("cache_file").getBoolean("store_fakeip"))
         assertFalse(config.getJSONObject("dns").has("strategy"))
     }
 
+    /** Its relay takes addresses only; a UDP flow to a fake address would reach it with the name. */
     @Test
-    fun fakeDnsProfileWithTrustTunnelResolvesUdpNamesThroughTheTunnel() {
+    fun namesOfUdpFlowsAreResolvedForTrustTunnelThroughTheTunnel() {
         val config = generate(native(), trustTunnel())
         assertCarriesPlainUdp(config.outbound("TT"))
-        // FakeDNS is on (a native outbound is in the profile): a UDP flow to a
-        // fake address would reach TrustTunnel with the name.
+        // FakeDNS is on: a native outbound is in the profile.
         assertTrue(config.getJSONObject("experimental").getJSONObject("cache_file").getBoolean("store_fakeip"))
-        val rules = config.routeRules()
-        assertEquals(listOf("sniff", "hijack-dns", "resolve"), rules.map { it.optString("action") })
-        val resolve = rules[2]
-        assertEquals("udp", resolve.getString("network"))
-        assertEquals("dns-remote", resolve.getString("server"))
-        assertEquals("prefer_ipv4", resolve.getString("strategy"))
-        assertEquals(setOf("network", "action", "server", "strategy"), resolve.keys().asSequence().toSet())
+        val resolver = config.outbound("TT").getJSONObject("udp_domain_resolver")
+        assertEquals("dns-remote", resolver.getString("server"))
+        assertEquals("prefer_ipv4", resolver.getString("strategy"))
+        assertEquals(setOf("server", "strategy"), resolver.keys().asSequence().toSet())
         // dns-remote goes through the tunnel.
         assertEquals("select", config.dnsServer("dns-remote").getString("detour"))
+        assertEquals(listOf("sniff", "hijack-dns"), config.routeRules().map { it.optString("action") })
         assertNoLeak(config)
     }
 
+    /** Every other server gets the name and goes to the site by the address it takes for TCP too (YouTube wants one address). */
     @Test
-    fun noResolveWithoutFakeDnsOrWithoutTrustTunnel() {
+    fun otherServersGetTheNamesOfUdpFlows() {
         val profiles = listOf(
             listOf(trustTunnel()),
             listOf(trustTunnel(), olcrtc()),
             listOf(trustTunnel(), outline(), awg()),
             listOf(native()),
-            listOf(native(), outline(), awg(), olcrtc()),
-            listOf(native(), xray()),
-            // FakeDNS on, but xray takes names in XUDP.
+            listOf(native(), outline(), awg(), olcrtc(), trustTunnel()),
+            listOf(native(), xray(), trustTunnel()),
             listOf(xray()),
         )
         for (profile in profiles) {
             val config = generate(*profile.toTypedArray())
             val tags = profile.joinToString { it.tag }
             assertTrue(tags, config.routeRules().none { it.optString("action") == "resolve" })
+            for (proxy in profile) {
+                assertEquals("$tags: ${proxy.tag}", proxy.ttUrl != null, config.outbound(proxy.tag).has("udp_domain_resolver"))
+            }
         }
     }
 
     @Test
-    fun russiaDirectKeepsTheResolveRuleInFront() {
+    fun russiaDirectLeavesTrustTunnelItsAddresses() {
         val config = generate(native(), trustTunnel())
         val result = com.vpn4tv.app.bg.RussiaDirect.apply(config.toString(), com.vpn4tv.app.bg.RussiaDirect.Options())
         assertTrue(result.state, result.applied)
-        val rules = JSONObject(result.json).routeRules()
-        assertEquals(listOf("sniff", "hijack-dns", "resolve"), rules.take(3).map { it.optString("action") })
-        assertEquals(1, rules.count { it.optString("action") == "resolve" })
+        val applied = JSONObject(result.json)
+        val rules = applied.routeRules()
+        assertEquals(listOf("sniff", "hijack-dns"), rules.take(2).map { it.optString("action") })
+        assertTrue(rules.none { it.optString("action") == "resolve" })
+        assertTrue(applied.outbound("TT").has("udp_domain_resolver"))
         // Its own rules come after: the torrents and the Russian names go direct.
-        assertTrue(rules.drop(3).any { it.optString("outbound") == "direct" })
+        assertTrue(rules.drop(2).any { it.optString("outbound") == "direct" })
     }
 
     @Test

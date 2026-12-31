@@ -113,12 +113,23 @@ object ConfigGenerator {
         .put("network", "udp").put("port", 123).put("action", "route").put("outbound", "direct")
 
     /**
-     * The rule that resolves the names of UDP flows on the route, through
-     * dns-remote (the tunnel), in a profile with FakeDNS and a TrustTunnel
-     * outbound: see [resolvesUdpNames]. Right after hijack-dns.
+     * How the core turns the name of a UDP flow into an address before a
+     * TrustTunnel outbound (udp_domain_resolver, our core's own option):
+     * through dns-remote, i.e. through the tunnel, at the server the profile
+     * asks anyway. A UDP flow to a FakeDNS address reaches the outbound with
+     * the name, and sing-box's socks client writes that name into every
+     * datagram; the TrustTunnel relay drops such datagrams, as the library's
+     * UDP stream to the endpoint carries addresses only. Every other server
+     * gets the name and resolves it itself, for UDP as for TCP.
+     *
+     * From 5.4.0 to 5.9.1 a rule of the route did it for all UDP of the profile
+     * (ConfigUpgrade takes it out of saved configs). Where a server goes out
+     * by IPv6 first, a site then saw one visitor by two addresses: TCP by the
+     * name over IPv6, UDP by our IPv4 address. YouTube makes the address of a
+     * stream for one visitor's address and refuses it to another.
      */
-    internal fun udpResolveRule(): JSONObject = JSONObject()
-        .put("network", "udp").put("action", "resolve").put("server", "dns-remote").put("strategy", "prefer_ipv4")
+    internal fun udpDomainResolver(): JSONObject = JSONObject()
+        .put("server", "dns-remote").put("strategy", "prefer_ipv4")
 
     /**
      * True when [root] (a generated config) can send DNS through one of our
@@ -350,9 +361,7 @@ object ConfigGenerator {
         // library (branch vpn4tv-udp, libs/trusttunnel-client.aar), takes
         // datagrams only from sing-box's own socket in this process, so the
         // bridge password is not needed for them. The relay takes addresses
-        // only, no names: a profile made only of bridges sends it addresses
-        // (it has no FakeDNS), others resolve UDP names on the route
-        // ([resolvesUdpNames]).
+        // only, no names: the core resolves them for it ([udpDomainResolver]).
         val ttUrls = mutableListOf<String>()
         val ttPortBase = portBase +
             com.vpn4tv.app.trusttunnel.TtConfigGenerator.TT_PORT_OFFSET
@@ -370,6 +379,7 @@ object ConfigGenerator {
                 remove("udp_over_tcp")
                 put("bind_interface", "lo")
                 put("domain_strategy", "ipv4_only")
+                put("udp_domain_resolver", udpDomainResolver())
             }
         }
 
@@ -589,23 +599,6 @@ object ConfigGenerator {
         return !proxies.all { it.isBridged() }
     }
 
-    /**
-     * A UDP flow to a FakeDNS address reaches the outbound with the name, and
-     * sing-box's socks client writes that name into every datagram. The
-     * TrustTunnel relay drops such datagrams: the library's UDP stream to the
-     * endpoint carries addresses only. sing-box resolves nothing for a socks
-     * outbound by itself (domain_strategy there only applies to a server given
-     * by name), so a profile with FakeDNS and a TrustTunnel outbound resolves
-     * the names of its UDP flows on the route, before an outbound is picked:
-     * through dns-remote, i.e. through the tunnel, at the server the profile
-     * asks anyway. Whatever outbound then carries the flow gets an address;
-     * TCP keeps the names. A profile made only of bridges has no FakeDNS, so
-     * its UDP destinations are addresses already. The xray bridge needs none
-     * of this: XUDP carries names, and xray hands them to its server.
-     */
-    private fun resolvesUdpNames(proxies: List<ProxyConfig>): Boolean =
-        fakeDnsEnabled(proxies) && proxies.any { it.ttUrl != null }
-
     private fun buildOutbounds(proxies: List<ProxyConfig>): JSONArray {
         val outbounds = JSONArray()
 
@@ -670,12 +663,6 @@ object ConfigGenerator {
                     put("protocol", "dns")
                     put("action", "hijack-dns")
                 })
-                if (resolvesUdpNames(proxies)) {
-                    // Addresses, not names, in UDP to TrustTunnel; never in
-                    // the same profile as the refusal below (a TrustTunnel
-                    // outbound carries UDP).
-                    put(udpResolveRule())
-                }
                 // Keep it the last rule: see udpRejectRule. NTP goes ahead of it.
                 if (noUdp) {
                     put(ntpDirectRule())

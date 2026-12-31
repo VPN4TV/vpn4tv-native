@@ -19,6 +19,8 @@ class DeviceTimeTest {
     private val proxies = """{"outbound":"any","server":"dns-direct"}"""
     private val noHints = """{"query_type":["HTTPS","SVCB"],"action":"reject"}"""
     private val fake = """{"query_type":["A","AAAA"],"server":"dns-fakeip"}"""
+    /** A rule that asks the tunnel for the names of UDP flows: ours up to 5.9.1, or one of a config of the user's own. */
+    private val resolve = """{"network":"udp","action":"resolve","server":"dns-remote","strategy":"prefer_ipv4"}"""
 
     private fun config(route: JSONArray, dnsRules: JSONArray): String = JSONObject()
         .put("dns", JSONObject()
@@ -37,11 +39,11 @@ class DeviceTimeTest {
     private fun dnsOf(json: String) = JSONObject(json).getJSONObject("dns").getJSONArray("rules").objects()
     private fun isTime(rule: JSONObject) = rule.toString() == ConfigGenerator.ntpDirectRule().toString()
 
-    /** The profile most people have: FakeDNS, and the names of UDP flows resolved through the tunnel for TrustTunnel. */
+    /** FakeDNS, and the names of UDP flows resolved through the tunnel by a rule of the route. */
     @Test
     fun timeGoesDirectAheadOfTheResolveThroughTheTunnel() {
         val out = DeviceTime.applyTo(
-            config(rules(sniff, hijack, ConfigGenerator.udpResolveRule().toString()), rules(proxies, noHints, fake)),
+            config(rules(sniff, hijack, resolve), rules(proxies, noHints, fake)),
             listOf("time.example.com"),
         )
         val route = routeOf(out)
@@ -102,7 +104,7 @@ class DeviceTimeTest {
     /** Every fixture of the app's own generator takes the rule, and Russia direct still finds its place after it. */
     @Test
     fun russiaDirectAppliesAfterIt() {
-        val base = config(rules(sniff, hijack, ConfigGenerator.udpResolveRule().toString()), rules(proxies, noHints, fake))
+        val base = config(rules(sniff, hijack, resolve), rules(proxies, noHints, fake))
         val out = RussiaDirect.apply(DeviceTime.applyTo(base, emptyList()), RussiaDirect.Options())
         assertTrue(out.state, out.applied)
         val dns = dnsOf(out.json)
