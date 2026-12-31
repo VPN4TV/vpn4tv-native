@@ -137,7 +137,7 @@ object SupportReport {
         RegexOption.IGNORE_CASE,
     )
     private val keyUri = Regex(
-        """\b(vless|vmess|trojan|ss|ssr|ssconf|hy2|hysteria2?|tuic|naive\+https|tt|wg|awg|olcrtc|vpn4tv)://\S+""",
+        """\b(vless|vmess|trojan|ss|ssr|ssconf|hy2|hysteria2?|tuic|naive\+https|tt|wg|awg|amneziawg|vpn|olcrtc|vpn4tv)://\S+""",
         RegexOption.IGNORE_CASE,
     )
     private val linkPath = Regex("""\b(https?://[^/\s"']+)[^\s"']*""", RegexOption.IGNORE_CASE)

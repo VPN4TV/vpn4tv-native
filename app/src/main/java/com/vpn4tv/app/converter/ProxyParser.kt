@@ -220,6 +220,8 @@ object ProxyParser {
             trimmed.startsWith("ssconf://") -> parseOutlineDynamicKey(trimmed)
             trimmed.startsWith("naive+https://") || trimmed.startsWith("naive+quic://") -> parseNaive(trimmed)
             trimmed.startsWith("wg://") -> parseWgUri(trimmed)
+            AmneziaLinks.isAwgLink(trimmed) -> AmneziaLinks.awgConfig(trimmed)?.let(::parseWgIni)
+            AmneziaLinks.isVpnLink(trimmed) -> parseAmneziaVpn(trimmed).firstOrNull()
             // olcRTC is out of the build (2026-11-02): such a key is left out, the rest of the profile works.
             trimmed.startsWith("olcrtc://") -> {
                 android.util.Log.w("ProxyParser", "Skipping an olcrtc:// key: olcRTC is not supported")
@@ -387,22 +389,23 @@ object ProxyParser {
         val source = decodeVpn4tvLink(content) ?: content
         val trimmed = source.trim()
 
-        // AmneziaVPN "vpn://..." format: base64url(4-byte header + zlib(JSON))
-        // with nested containers[].awg.last_config carrying the real INI.
-        val amneziaBody = when {
-            trimmed.startsWith("vpn://") -> trimmed.removePrefix("vpn://")
-            looksLikeAmneziaVpn(trimmed) -> trimmed
+        // AmneziaVPN vpn:// as the whole key. In a subscription, one line among others, it is read with them below:
+        // taken here it hid every server after it.
+        val amneziaKey = when {
+            trimmed.any { it == '\n' || it == '\r' } -> null
+            AmneziaLinks.isVpnLink(trimmed) -> trimmed
+            looksLikeAmneziaVpn(trimmed) -> "vpn://$trimmed"
             else -> null
         }
-        if (amneziaBody != null) {
-            val results = parseAmneziaVpn(amneziaBody)
+        if (amneziaKey != null) {
+            val results = parseAmneziaVpn(amneziaKey)
             if (results.isNotEmpty()) return results
         }
 
         // Detect wg-quick / AmneziaWG INI. Typical subs start with [Interface]
         // or include both [Interface] and [Peer] sections. We route the whole
         // file to the wireproxy bridge instead of parsing it line by line.
-        if (looksLikeWgIni(trimmed)) {
+        if (AmneziaLinks.looksLikeWgIni(trimmed)) {
             return parseWgIni(trimmed)?.let { listOf(it) } ?: emptyList()
         }
 
@@ -922,8 +925,7 @@ object ProxyParser {
 
     // ─── AMNEZIAVPN vpn:// ───────────────────────────────────
 
-    /** AmneziaVPN payload: base64url-decodable, first 4 bytes a length header,
-     *  remainder zlib-compressed JSON. Cheap pre-check. */
+    /** The body of a vpn:// link pasted without its scheme: base64url, the first 4 bytes a length. Cheap pre-check. */
     private fun looksLikeAmneziaVpn(text: String): Boolean {
         if (text.contains("://")) return false
         if (text.length < 50) return false
@@ -932,105 +934,26 @@ object ProxyParser {
         return text.startsWith("AAA") // 4-byte length header ~always starts with 00 00
     }
 
-    /** Decodes an AmneziaVPN payload and returns a ProxyConfig whose awgIni
-     *  field is the wg-quick INI embedded in containers[0].awg.last_config.config.
-     *  Substitutes placeholder DNS tokens with the top-level dns1/dns2. */
-    private fun parseAmneziaVpn(body: String): List<ProxyConfig> {
-        return try {
-            // Normalize URL-safe alphabet to standard so Android Base64.DEFAULT
-            // (which is more forgiving about padding) can decode it cleanly.
-            val normalized = body.replace('-', '+').replace('_', '/')
-            val bytes = Base64.decode(normalized, Base64.DEFAULT or Base64.NO_WRAP)
-            if (bytes.size < 5) return emptyList()
-            // 4-byte big-endian length header, then zlib-compressed JSON.
-            val expectedLen = ((bytes[0].toInt() and 0xff) shl 24) or
-                ((bytes[1].toInt() and 0xff) shl 16) or
-                ((bytes[2].toInt() and 0xff) shl 8) or
-                (bytes[3].toInt() and 0xff)
-            // Cap at 16 MB. Real Amnezia configs are <1 MB; a multi-GB header
-            // means the body was non-Amnezia (HTML error page from a broken
-            // subscription, random binary, etc.) — preallocating that buffer
-            // OOMs on TV with 1-2 GB RAM (vc50318 cluster, TCL G07_4K_GB_NF).
-            val MAX_AMNEZIA_PAYLOAD = 16 * 1024 * 1024
-            if (expectedLen <= 0 || expectedLen > MAX_AMNEZIA_PAYLOAD) {
-                android.util.Log.w("ProxyParser", "parseAmneziaVpn: rejecting absurd expectedLen=$expectedLen — body is not a valid Amnezia config")
-                return emptyList()
+    /** The servers of a vpn:// link: see [AmneziaLinks]. Several only from an amnezia-xray container. */
+    private fun parseAmneziaVpn(uri: String): List<ProxyConfig> = try {
+        val dns = com.vpn4tv.app.utils.DnsProviders.udpCandidates
+        when (val content = AmneziaLinks.vpnContent(uri, dns[0], dns[1])) {
+            is AmneziaLinks.VpnContent.Config -> listOfNotNull(parseWgIni(content.ini))
+            // Use the file's description as the proxy tag so the imported profile name is human-readable instead of "vless".
+            is AmneziaLinks.VpnContent.Xray -> parseXrayConfig(content.json).mapIndexed { index, proxy ->
+                proxy.copy(tag = if (index == 0) content.name else "${content.name} ${index + 1}")
             }
-            val inflater = java.util.zip.Inflater()
-            inflater.setInput(bytes, 4, bytes.size - 4)
-            val out = ByteArray(maxOf(expectedLen, 8192))
-            val produced = inflater.inflate(out)
-            inflater.end()
-            val payload = out.copyOf(produced)
-            val root = JSONObject(String(payload, Charsets.UTF_8))
-            val dns1 = root.optString("dns1", com.vpn4tv.app.utils.DnsProviders.udpCandidates[0])
-            val dns2 = root.optString("dns2", com.vpn4tv.app.utils.DnsProviders.udpCandidates[1])
-            val description = root.optString("description", root.optString("hostName", "AmneziaVPN"))
-            val containers = root.optJSONArray("containers") ?: return emptyList()
-            if (containers.length() == 0) return emptyList()
-            // Iterate containers and pick the first one we can handle.
-            // Prefer wg-family (awg/wg) with embedded last_config INI, then
-            // amnezia-xray with an embedded Xray JSON config. Many files
-            // list openvpn-cloak first (unsupported) and awg/xray second,
-            // so we can't assume index 0 is the right one.
-            for (i in 0 until containers.length()) {
-                val container = containers.getJSONObject(i)
-                val wgPayload = container.optJSONObject("awg")
-                    ?: container.optJSONObject("wg")
-                    ?: continue
-                val lastConfigRaw = wgPayload.optString("last_config")
-                if (lastConfigRaw.isNullOrBlank()) continue
-                val lastConfig = try { JSONObject(lastConfigRaw) } catch (_: Exception) { continue }
-                var ini = lastConfig.optString("config")
-                if (ini.isNullOrBlank()) continue
-                ini = ini.replace("\$PRIMARY_DNS", dns1).replace("\$SECONDARY_DNS", dns2)
-                val inscribed = "# $description\n$ini"
-                return parseWgIni(inscribed)?.let { listOf(it) } ?: emptyList()
+            null -> {
+                android.util.Log.w("ProxyParser", "AmneziaVPN: nothing for us in the link (wg/awg/xray with last_config)")
+                emptyList()
             }
-            // Fallback: amnezia-xray container carries a full Xray JSON
-            // config in last_config. Hand it to parseXrayConfig which knows
-            // how to extract vless-reality / vmess / etc. outbounds.
-            for (i in 0 until containers.length()) {
-                val container = containers.getJSONObject(i)
-                val xrayPayload = container.optJSONObject("xray") ?: continue
-                val lastConfigRaw = xrayPayload.optString("last_config")
-                if (lastConfigRaw.isNullOrBlank()) continue
-                val xrayJson = try { JSONObject(lastConfigRaw) } catch (_: Exception) { continue }
-                val results = parseXrayConfig(xrayJson)
-                if (results.isNotEmpty()) {
-                    android.util.Log.d("ProxyParser", "AmneziaVPN: routed via amnezia-xray container ($description)")
-                    // Use the file's description as the proxy tag so the
-                    // imported profile name is human-readable instead of "vless".
-                    return if (description.isNotBlank()) {
-                        results.mapIndexed { idx, p ->
-                            p.copy(tag = if (idx == 0) description else "$description ${idx + 1}")
-                        }
-                    } else results
-                }
-            }
-            android.util.Log.w("ProxyParser", "AmneziaVPN: no supported container (wg/awg/xray with last_config)")
-            return emptyList()
-        } catch (e: Exception) {
-            android.util.Log.w("ProxyParser", "AmneziaVPN decode failed: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
-            emptyList()
         }
+    } catch (e: Exception) {
+        android.util.Log.w("ProxyParser", "AmneziaVPN decode failed: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+        emptyList()
     }
 
     // ─── AMNEZIAWG ──────────────────────────────────────────
-
-    /**
-     * Detects a wg-quick / AmneziaWG INI. We require `[Interface]` and a
-     * PrivateKey line so random files with a bracketed section header don't
-     * get misrouted here.
-     */
-    private fun looksLikeWgIni(text: String): Boolean {
-        if (!text.contains("[Interface]", ignoreCase = true)) return false
-        if (!text.contains("PrivateKey", ignoreCase = true)) return false
-        // Either a [Peer] section or at least one PublicKey line is required
-        // for the wireproxy parser to accept the config.
-        return text.contains("[Peer]", ignoreCase = true) ||
-            text.contains("PublicKey", ignoreCase = true)
-    }
 
     /**
      * Parses a wg-quick INI into a single ProxyConfig whose [awgIni] field

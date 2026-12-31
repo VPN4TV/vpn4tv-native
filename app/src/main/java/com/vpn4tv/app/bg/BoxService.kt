@@ -1687,14 +1687,17 @@ class BoxService(private val service: Service, private val platformInterface: Pl
      * A bridge whose sidecar did not change keeps running — its connections,
      * and olcRTC's slow WebRTC session, survive a reload that is not about it.
      *
-     * Returns null on success. On a failure every bridge is stopped and the
-     * result is "kind: message", for the alert.
+     * Returns null on success. A bridge that does not start is left out while
+     * the profile has other servers ([BridgeServers]); without them every
+     * bridge is stopped and the result is "kind: message", for the alert.
      */
     private fun syncBridges(profilePath: String): String? = synchronized(bridgeLock) {
         // Of the profile now given, whether or not its TrustTunnel bridge is restarted below.
         ttTags = ttOutboundTags(profilePath)
+        val sidecars = bridgeSidecars(profilePath).associate { (kind, file) -> kind to (if (file.exists()) file.readText() else null) }
+        val failed = mutableSetOf<String>()
         for ((kind, file) in bridgeSidecars(profilePath)) {
-            val text = if (file.exists()) file.readText() else null
+            val text = sidecars[kind]
             if (text == runningBridgeSidecars[kind]) continue
             try {
                 if (text == null) {
@@ -1708,7 +1711,16 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                     if (started != null) runningBridgeSidecars[kind] = started else runningBridgeSidecars.remove(kind)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "$kind bridge failed to start: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+                val reason = com.vpn4tv.app.utils.LogPrivacy.error(e)
+                failed += kind
+                if (BridgeServers.othersLeft(File(profilePath).readText(), sidecars, failed)) {
+                    supportLine("the $kind bridge did not start, its servers are left out: $reason", true)
+                    // Not remembered, so the next sync tries again.
+                    stopBridge(kind)
+                    runningBridgeSidecars.remove(kind)
+                    continue
+                }
+                Log.e(TAG, "$kind bridge failed to start: $reason")
                 stopAllBridgesLocked()
                 return "$kind: ${e.message}"
             }

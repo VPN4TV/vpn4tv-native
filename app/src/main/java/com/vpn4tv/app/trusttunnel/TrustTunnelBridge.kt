@@ -75,7 +75,9 @@ object TrustTunnelBridge {
         VpnClient.setSystemDnsServers(listOf(SYSTEM_DNS_DEAD_END), null)
         val verificator = CertificateVerificator()
         try {
-            for (i in 0 until endpoints.length()) {
+            // A link the library does not take leaves its server out, the others work.
+            var firstError: Exception? = null
+            for (i in 0 until endpoints.length()) try {
                 val entry = endpoints.getJSONObject(i)
                 val port = entry.getInt("port")
                 val toml = buildToml(entry.getString("url"), port, entry.optString("username"), entry.optString("password"))
@@ -101,7 +103,11 @@ object TrustTunnelBridge {
                 }
                 clients.add(Endpoint(port, client))
                 Log.i(TAG, "endpoint $i: SOCKS5 on $SOCKS_HOST:$port")
+            } catch (e: Exception) {
+                Log.e(TAG, "endpoint $i left out: ${com.vpn4tv.app.utils.LogPrivacy.error(e)}")
+                if (firstError == null) firstError = e
             }
+            firstError?.let { if (clients.isEmpty()) throw it }
             running = true
         } catch (e: Exception) {
             stopLocked()
